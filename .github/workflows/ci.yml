@@ -32,6 +32,6 @@ jobs:
         run: |
           docker build -t agent-rc-relay:test .
           docker run -d --name agent-rc-relay-test -p 127.0.0.1::8787 agent-rc-relay:test
-          trap 'docker rm -f agent-rc-relay-test' EXIT
+          trap 'docker logs agent-rc-relay-test; docker rm -f agent-rc-relay-test' EXIT
           address="$(docker port agent-rc-relay-test 8787/tcp)"
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "http://${address}/healthz"
+          curl --fail --silent --show-error --max-time 5 --retry 10 --retry-all-errors --retry-delay 1 "http://${address}/healthz"

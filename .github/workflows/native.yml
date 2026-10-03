@@ -54,7 +54,9 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm exec --workspace @agent-rc/mobile -- expo prebuild --no-install --platform ios
-      - run: pod install --project-directory=apps/mobile/ios
+      - name: Install iOS pods from the app workspace
+        working-directory: apps/mobile/ios
+        run: pod install
       - name: Build standalone unsigned simulator app
         run: |
           xcodebuild -workspace apps/mobile/ios/AgentRC.xcworkspace \

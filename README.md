@@ -35,6 +35,11 @@ recognition uses a native module. Scan the companion's fresh QR code, review
 the host identity, and select **Pair this computer**. The manual-code field is
 available when a camera is unavailable.
 
+For manual iOS dependency installation after prebuild, run
+`cd apps/mobile/ios && pod install`. CocoaPods' `--project-directory` flag
+alone does not change the working directory used by Expo autolinking in this
+monorepo.
+
 For a physical phone, deploy the relay behind HTTPS and supply its `wss://`
 address to the companion. Loopback URLs are for local development only.
 Android emulators use `ws://10.0.2.2:8787` to reach the development host;
