@@ -1,1 +1,10 @@
 __pycache__/
+node_modules/
+dist/
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+*.log
+.env
+.env.*
+!.env.example

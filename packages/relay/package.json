@@ -1,0 +1,7 @@
+{
+  "name": "@agent-rc/relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@agent-rc/core": "*", "ws": "8.21.3" }
+}

@@ -1,0 +1,87 @@
+name: Native builds
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Preview artifact to build; Android uses the public debug signing key
+        type: choice
+        options: [android, ios, both]
+        default: android
+permissions:
+  contents: read
+env:
+  EXPO_NO_TELEMETRY: "1"
+  EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID }}
+jobs:
+  android:
+    if: inputs.platform == 'android' || inputs.platform == 'both'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm ci --no-audit --no-fund
+      - run: npm exec --workspace @agent-rc/mobile -- expo prebuild --no-install --platform android
+      - name: Build standalone ARM64 preview APK
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-rc-android-preview
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+  ios:
+    if: inputs.platform == 'ios' || inputs.platform == 'both'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm exec --workspace @agent-rc/mobile -- expo prebuild --no-install --platform ios
+      - run: pod install --project-directory=apps/mobile/ios
+      - name: Build standalone unsigned simulator app
+        run: |
+          xcodebuild -workspace apps/mobile/ios/AgentRC.xcworkspace \
+            -scheme AgentRC -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath native-build CODE_SIGNING_ALLOWED=NO \
+            > ios-build.log 2>&1 || { tail -n 120 ios-build.log; exit 1; }
+          tar -czf agent-rc-ios-simulator.tar.gz \
+            -C native-build/Build/Products/Release-iphonesimulator AgentRC.app
+      - name: Check native iOS startup
+        run: |
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for group in devices.values() for d in group if d["name"].startswith("iPhone")))')"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" native-build/Build/Products/Release-iphonesimulator/AgentRC.app
+          result="$(xcrun simctl launch "$device" dev.yonifra.agentrc)"
+          pid="${result##*: }"
+          test "$pid" -gt 1
+          sleep 5
+          kill -0 "$pid"
+          xcrun simctl io "$device" screenshot agent-rc-ios-startup.png
+          xcrun simctl shutdown "$device"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-rc-ios-simulator
+          path: |
+            agent-rc-ios-simulator.tar.gz
+            agent-rc-ios-startup.png
+          if-no-files-found: error
+          retention-days: 14

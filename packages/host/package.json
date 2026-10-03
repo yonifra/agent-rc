@@ -1,0 +1,12 @@
+{
+  "name": "@agent-rc/host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@agent-rc/core": "*",
+    "@napi-rs/keyring": "2.1.0",
+    "qrcode-terminal": "^0.12.0",
+    "ws": "8.21.3"
+  }
+}

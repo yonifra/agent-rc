@@ -1,0 +1,226 @@
+# Agent RC
+
+An Android/iOS React Native app for controlling explicitly connected coding
+sessions on your own Mac. The companion runs the harnesses; the relay forwards
+encrypted messages and cannot read the conversation or approvals.
+
+This is a pre-release implementation, not a public hosted service. The existing
+[planning record](docs/mobile-harness-plan.md) separates runtime evidence from
+release requirements.
+
+## Run from source
+
+Use Node 24 LTS (24.3 or later), npm, and the harness CLI you want to connect.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+
+# Local development relay. Production connections require wss://.
+npm run relay
+
+# In another terminal: explicitly launch one or more managed sessions.
+npm run host -- --relay ws://127.0.0.1:8787 \
+  --session copilot=/absolute/path/to/project
+
+# Native development builds; Xcode or the Android SDK is required.
+npm run ios --workspace @agent-rc/mobile
+npm run android --workspace @agent-rc/mobile
+```
+
+The app requires a **native development build**, not Expo Go, because speech
+recognition uses a native module. Scan the companion's fresh QR code, review
+the host identity, and select **Pair this computer**. The manual-code field is
+available when a camera is unavailable.
+
+For a physical phone, deploy the relay behind HTTPS and supply its `wss://`
+address to the companion. Loopback URLs are for local development only.
+Android emulators use `ws://10.0.2.2:8787` to reach the development host;
+physical devices need the hosted TLS endpoint.
+
+Repeat `--session` to connect more harnesses. Session creation is deliberately
+local: the mobile app is not a code editor or a general-purpose shell, and it
+does not discover or take over unprepared processes.
+
+### Native artifacts
+
+The **Native builds** GitHub Actions workflow builds a standalone ARM64 Android
+preview APK and/or an unsigned iOS simulator application. It runs on demand,
+not on every push. Download artifacts from the selected workflow run.
+
+The Android preview uses the template's **public debug signing key** and is
+not an app-store release. Physical iPhone installation requires Apple signing
+and provisioning; a simulator artifact is not a substitute. The workflow does
+not create accounts, upload to stores, or accept release agreements.
+
+## Companion behavior
+
+The supported integration series are Copilot `1.0.91+` within `1.0.x`, Codex
+`0.154.x`, Claude Code `2.1.208+` within `2.1.x`, and Gemini `0.46.x`. Other
+series fail explicitly until their protocols are rechecked.
+
+| Harness | Connection | Interaction |
+| --- | --- | --- |
+| Copilot | Managed ACP process | Conversation/activity, follow-ups when idle, cancellation, permission choices, supported ACP forms |
+| Gemini | Managed ACP process | Same ACP controls, subject to working provider authentication |
+| Codex | Managed stdio app-server | Conversation/activity, follow-ups, turn interruption, execution/file approvals and structured questions |
+| Claude Code | Managed streaming CLI | Conversation/activity, follow-ups, interruption and explicit tool permissions |
+
+ACP forms currently support text, string choices, and booleans. Unsupported
+form types/constraints and URL-based authentication fail explicitly; they are
+never silently approved. Ordinary conversational questions can be answered
+with a follow-up. Codex's app-server remains an upstream experimental interface.
+
+This does **not** claim attachment to an existing ordinary TUI. The companion
+provides local controls over the same managed sessions used by the phone:
+
+```text
+sessions
+show <session-id>
+send <session-id> <instruction>
+interrupt <session-id>
+respond <session-id> <request-id> <choice-id>
+answer <session-id> <request-id> {"field":"value"}
+```
+
+Local and mobile responses share the same one-use pending request. A stale,
+expired, mismatched, or already-answered request is rejected. Follow-ups are
+accepted when the harness is idle; unsupported live steering is not emulated.
+Interrupts are bound to the specific active turn, so a delayed stop cannot
+cancel newer work.
+
+Phone suspension/disconnection does not stop work. Reopening performs a fresh,
+authenticated handshake and retrieves host state before enabling controls.
+Retries retain the original command identity and deadline; reconnecting does
+not relaunch a harness. An unconfirmed instruction is never automatically
+resubmitted.
+
+**Stopping the companion stops its managed processes.** After a companion
+restart, retained conversations are shown as ended history, not live sessions.
+Explicit new `--session` launches receive new identities.
+
+## Pairing, storage, and revocation
+
+The companion keeps its identity, invitation, and bound phone public key in
+**macOS Keychain**. The phone keeps its private key, paired identities, and
+drafts in **SecureStore** (iOS Keychain / Android encrypted storage). Private
+keys never cross the relay or appear in a pairing code.
+
+The five-minute invitation pins the host's public key and binds the first
+successful enrollment to the phone's public key. A different phone cannot
+reuse an already-consumed invitation. Each host profile accepts one phone;
+the app supports up to 16 hosts.
+
+```sh
+# Stop that companion profile first, then revoke its old phone and re-pair.
+npm run host -- --reset-pairing --relay wss://relay.example \
+  --session copilot=/absolute/project
+```
+
+Mobile **Revoke this phone** also persists revocation at the host and closes
+the relay channel. **Forget saved pairing** only removes the phone's local
+entry; it is not remote revocation. Revocation stops future remote access, not
+work already submitted. Use local interruption to stop ongoing work.
+
+If saving identity or revocation state fails, remote access is suspended.
+Check Keychain and explicitly reset pairing rather than assuming revocation
+was confirmed. No plaintext secret-file fallback is used.
+
+Companion history lives in `~/.agent-rc` (directory mode `0700`, files `0600`).
+It is endpoint-local plaintext, bounded and atomically replaced. The last
+second of streaming history may not be persisted during a crash. Storage
+failures are visible and disable new instructions. Mobile history is limited
+to 200 messages / approximately 500 KB per session; truncation is displayed.
+Initial/reconciliation snapshots are byte-budgeted; normal streaming uses
+typed append/update deltas rather than repeatedly transferring the history.
+Large pending-request lists are paged visibly to stay inside that budget.
+Large drafts that a device's secure store rejects remain in the editor with
+an explicit unsaved warning.
+
+`--ephemeral` skips saved trust and history for disposable development. It is
+never selected as an automatic fallback.
+
+### Encryption boundary
+
+Payloads use TweetNaCl's authenticated `box` construction
+(X25519 / XSalsa20-Poly1305), pinned peer keys, fresh random nonces, explicit
+sender/room binding, challenge-bound channels, and ordered sequence checks.
+The authenticated handshake supplies host time for short command deadlines.
+Mobile keys and nonces use native `getRandomValues`, never Expo's development
+`getRandomBytes` fallback. Missing secure randomness fails closed.
+
+The relay can see network addresses, opaque room identifiers, public keys,
+traffic size/timing, push tokens and generic event categories. It cannot read
+the session content or control payloads. It can still deny service.
+
+This application protocol has **not received an independent security audit**.
+Static endpoint keys do not provide forward secrecy against later endpoint-key
+compromise. Endpoint compromise and the harness provider's normal processing
+are outside relay encryption's protection.
+
+## Dictation and notifications
+
+Dictation inserts an editable draft and never sends it. On-device processing
+is required by default; if unsupported, it fails without silently using a
+cloud service. **Speech** options allow explicit consent to the device's speech
+provider for that conversation. Audio is not recorded to a file or sent to the
+relay. Language selection remains available because device/language support
+varies.
+
+Background notifications require configuration owned by the operator:
+
+1. Configure an Expo project and APNs/FCM credentials.
+2. Set `EXPO_PUBLIC_EAS_PROJECT_ID` when building the mobile app.
+3. Enable Expo enhanced push security and provide the relay's
+   `EXPO_ACCESS_TOKEN` through the hosting platform's secret store.
+4. Enable background alerts in the app and grant the native permission.
+
+Without this configuration, notifications remain unavailable with an explicit
+message; conversation controls still work. Push payloads contain only a generic
+alert and an opaque room identifier. They are best effort, rate-limited per
+category, and never authorize an approval. The app reconciles host state on
+every notification open.
+
+## Host the relay
+
+```sh
+docker build -t agent-rc-relay .
+docker run --rm -p 8787:8787 agent-rc-relay
+```
+
+Deploy that image on a container host supporting long-lived WebSockets. Put
+TLS termination in front, route `/relay`, and use `/healthz` for health checks.
+`PORT` defaults to `8787`; the image listens on `0.0.0.0`. Native clients
+authenticate with first-frame capabilities, not cookies or URL query tokens.
+
+The current relay is **single-instance** with in-memory routing. It admits
+128 connections, 256 rooms, 10 registrations/hour per observed source address,
+and bounded frames/queues. Idle rooms expire after 24 hours. A restart causes
+endpoint rejoin; it does not lose running host work. Push registration is
+renewed when the phone reconnects. Do not scale to multiple replicas without
+shared routing or sticky placement. Reverse-proxy source-address handling,
+abuse controls, operating limits, and an independent security review remain
+public-release gates.
+
+No cloud subscription, paid deployment, or public endpoint is created by the
+source setup. Hosting credentials and store-signing credentials do not belong
+in this repository.
+
+## Checks
+
+```sh
+npm run typecheck
+npm test
+npm run build
+npm run export --workspace @agent-rc/mobile
+python3 -m unittest discover -s spikes -p 'test_*.py'
+
+# Opt-in: consumes provider credits; uses a fresh temporary working directory.
+npm run smoke:live -- --harness copilot
+```
+
+The live smoke runs the same phone protocol through the real relay and a real
+managed harness, including a phone reconnect between two prompts. Normal tests
+use controlled harness boundaries and require no provider credentials.

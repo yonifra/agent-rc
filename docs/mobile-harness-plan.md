@@ -1,8 +1,10 @@
 # Mobile harness control: planning record
 
-Status: the owner approved the implementation backlog on 2026-10-03 and
-authorized work to begin. Runtime feasibility work has started. Approval does
-not turn the unselected implementation details below into settled decisions.
+Status: implementation is underway. On 2026-10-03 the owner instructed
+autonomous implementation and technical decisions rather than waiting on the
+remaining discovery questions. A pre-release native app, encrypted relay, and
+companion are implemented. Public deployment, device certification, and release
+approval are separate from the working source implementation.
 
 Confirmed requirements are separate from recommendations and unresolved
 decisions. The repository was inspected on 2026-10-01 and contains no existing
@@ -32,36 +34,52 @@ application code, project instructions, or documentation to preserve.
 ## Design tree
 
 - Product audience: individual developer, own computers [settled: D03].
-  - Enrollment, identity, pairing, revocation [open].
+  - Enrollment, identity, pairing, revocation [implemented: trusted-screen
+    invitation, pinned endpoint keys, one phone per host profile, persisted
+    revocation].
   - Connectivity: installed companion and hosted relay [settled: D11].
-    - Outbound transport, deployment, and operating limits [open].
+    - Outbound transport and operating limits [selected: WSS, bounded
+      single-instance relay, deployable container].
+    - Operator-owned hosted endpoint [not provisioned].
   - Content privacy: end-to-end encryption [settled: D10].
-    - Pairing, key lifecycle, metadata, and recovery [open].
+    - Pairing, key lifecycle, metadata, and recovery [selected; see adopted
+      defaults and the README's security boundary].
 - Essential workflows [settled: D04-D05].
   - CLI-faithful mobile presentation [settled: D08, D13].
-    - Local terminal continuity and cross-harness parity [open].
+    - Local terminal continuity [companion commands share the same managed
+      session controller; ordinary TUI takeover remains unpromised].
+    - Cross-harness parity [capability-specific, with explicit limitations].
   - Dictation: microphone, editable draft, explicit send [settled: D09, D15].
     - On-device preference and cloud opt-in [settled: D16].
-    - Platform support, languages, and failure behavior [open].
+    - Platform support, languages, and failure behavior [implemented with
+      native speech modules, editable language, fail-closed on-device mode,
+      and explicit cloud consent; physical-device certification pending].
   - Explicitly connected sessions with integration/launcher setup [settled: D14].
     - Per-harness same-runtime integration [requires runtime spikes].
-  - New-session creation [open].
-  - Local/remote simultaneous interaction [open].
-  - Permission handling and interruption semantics [open].
+  - New-session creation [local launcher only in the first release].
+  - Local/remote simultaneous interaction [one authoritative controller].
+  - Permission handling and interruption semantics [request identity, expiry,
+    one-use resolution, and active-turn-bound interruption].
   - Background alert triggers [settled: D12].
-    - Reconnection, stale alerts, and notification controls [open].
+    - Reconnection, stale alerts, and notification controls [implemented;
+      APNs/FCM/Expo operator configuration still required].
 - Platform scope [settled for first usable slice: D06-D07].
-  - Android-first and iOS public-release delivery [implementation approach open].
+  - Android-first and iOS public-release delivery [Expo native implementation;
+    signing and device certification remain release work].
   - Additional host platforms and public-release scope [open].
 - Harness coverage [required: D02].
   - Official capabilities and limitations [documentation research complete;
     runtime verification partially complete; see results below].
-  - Minimum supported capabilities and versions [open].
-- Architecture, persistence, operational constraints, and acceptance criteria
-  [open; depend on the decisions above].
+  - Minimum supported capabilities and versions [pinned implementation series
+    and explicit limitations documented in README; full runtime matrix still
+    gates public release].
+- Architecture, persistence, and baseline operating limits [implemented and
+  documented; production validation remains release work].
 - Implementation backlog [approved 2026-10-03].
-- Detailed scope/security/integration decision gate [open:
-  GitHub issue #5].
+- Detailed implementation choices [selected under the owner's autonomous
+  implementation instruction; see below].
+- Independent security review and public release approval [pending:
+  GitHub issue #18].
 
 ## Research questions
 
@@ -115,12 +133,35 @@ with authoritative host state.
   [background pushes](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app),
   [Android Doze](https://developer.android.com/training/monitoring-device-state/doze-standby).
 
-## Unselected implementation details
+## Adopted implementation defaults
 
-No hosting vendor, cryptographic protocol, exact harness integration mechanism,
-dependency set, or release date has been selected. The confirmed topology is a
-mobile app, host companion, and hosted relay. Integrations/launchers are allowed;
-their detailed architecture remains open.
+- Expo SDK 57 / React Native on Android and iOS; Node 24 LTS for the companion
+  and relay. Copilot is the first test-backed pilot; all four harnesses remain
+  represented in the managed adapters and required release scope.
+- Explicit local launch into ACP (Copilot/Gemini), stdio app-server (Codex),
+  or streaming CLI control (Claude). Phone reconnect never starts or resumes
+  another harness process.
+- A five-minute QR invitation pins the host key. The phone generates its own
+  key and the host binds successful enrollment to that public key. Secrets
+  are stored in macOS Keychain and native mobile secure storage.
+- TweetNaCl authenticated boxes, fresh channel challenges, sender/room binding,
+  ordered messages, command IDs, and deadlines. Static-key forward secrecy is
+  not claimed; an independent review remains a release gate.
+- Authoritative host snapshots followed by typed, bounded deltas. History
+  restored after a companion restart is explicitly ended, not presented as
+  live attachment. Control retries retain the original identity and deadline.
+- One phone per host profile, up to 16 hosts per phone, and up to 32 managed
+  sessions per companion. No shared-user administration, mobile shell, editor,
+  or remote new-session creation.
+- A provider-neutral relay container with an HTTPS health check and documented
+  single-instance limits. No paid hosting resources or accounts are created
+  automatically. A live operator-owned TLS endpoint is still required.
+- Native dictation edits only drafts; cloud speech requires explicit consent.
+  Push alerts contain only generic text and an opaque routing identifier, and
+  require the operator's Expo/APNs/FCM setup.
+
+See [README](../README.md) for the runnable commands, exact limits, privacy
+boundary, and native build workflows. No public-release date is selected.
 
 ## Runtime probes: 2026-10-03
 
@@ -182,13 +223,29 @@ probe runs; it is not installed into this repository or the current session.
 
 ### Decision gate
 
-[Issue #5](https://github.com/yonifra/agent-rc/issues/5) remains open. A
-Copilot-first managed-session pilot is now a test-backed candidate, but the
-enrollment/key lifecycle, E2EE protocol/library, relay hosting, supported
-capability floors, and local/remote interaction policy still require decisions.
-Claude/Gemini provider failures do not remove either harness from D02's required
-coverage, and the four feasibility issues remain open until their acceptance
-criteria are met.
+The later autonomous implementation instruction supersedes waiting at
+[issue #5](https://github.com/yonifra/agent-rc/issues/5) for technical defaults.
+The choices above are implemented, not merely proposed. Provider failures do
+not remove Claude or Gemini from D02; incomplete runtime checks remain release
+work rather than a reason to leave the application unimplemented.
+
+### Application-level evidence
+
+The shared phone protocol has passed a real encrypted path through the relay
+and companion with Copilot 1.0.91 and Codex 0.154.0: two streamed replies with a
+phone reconnect and only one managed runtime launch. A real macOS Keychain
+write/read/delete round-trip also passed.
+
+Normal-mode Claude was tried through the same complete path, not just the
+earlier safe-mode spike. The provider returned
+`Unable to connect to API (ConnectionRefused)`; the app surfaced rejection
+rather than claiming completion. Gemini's configured authentication remains
+blocked as recorded above.
+
+The Android and iOS JavaScript/Hermes bundles and native project generation
+pass. CI builds standalone preview artifacts separately; this does not by
+itself certify a physical device, configure push credentials, provision a
+hosted relay, or authorize a public/store release.
 
 Additional probe references:
 [ACP initialization](https://agentclientprotocol.com/protocol/initialization),
