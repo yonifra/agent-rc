@@ -54,8 +54,8 @@ does not discover or take over unprepared processes.
 The **Native builds** GitHub Actions workflow builds a standalone ARM64 Android
 preview APK and/or an ad-hoc-signed iOS simulator application. It runs on demand,
 not on every push. Download artifacts from the selected workflow run.
-The simulator app includes local Keychain entitlements; no Apple account or
-certificate is used. Its startup check inspects the rendered screen for
+Xcode supplies the simulator's Keychain entitlements and local ad-hoc signing;
+no Apple account or certificate is used. Its startup check inspects the rendered screen for
 secure-storage errors instead of checking process liveness alone.
 
 The Android preview uses the template's **public debug signing key** and is

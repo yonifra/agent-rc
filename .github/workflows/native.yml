@@ -62,23 +62,8 @@ jobs:
           xcodebuild -workspace apps/mobile/ios/AgentRC.xcworkspace \
             -scheme AgentRC -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath native-build CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath native-build CODE_SIGN_IDENTITY=- \
             > ios-build.log 2>&1 || { tail -n 120 ios-build.log; exit 1; }
-      - name: Ad-hoc sign the simulator app for Keychain access
-        run: |
-          app=native-build/Build/Products/Release-iphonesimulator/AgentRC.app
-          python3 - "$app" <<'PY'
-          import pathlib, plistlib, sys
-          app = pathlib.Path(sys.argv[1])
-          bundle_id = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
-          entitlements = {
-              "application-identifier": bundle_id,
-              "keychain-access-groups": [bundle_id],
-          }
-          pathlib.Path("simulator-entitlements.plist").write_bytes(plistlib.dumps(entitlements))
-          PY
-          codesign --force --sign - --entitlements simulator-entitlements.plist "$app"
-          codesign --verify "$app"
           tar -czf agent-rc-ios-simulator.tar.gz \
             -C native-build/Build/Products/Release-iphonesimulator AgentRC.app
       - name: Check native iOS startup
@@ -88,7 +73,12 @@ jobs:
           trap 'xcrun simctl shutdown "$device"' EXIT
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" native-build/Build/Products/Release-iphonesimulator/AgentRC.app
-          result="$(xcrun simctl launch "$device" dev.yonifra.agentrc)"
+          if ! result="$(xcrun simctl launch "$device" dev.yonifra.agentrc)"; then
+            xcrun simctl spawn "$device" log show --last 3m --style compact \
+              --predicate 'eventMessage CONTAINS "dev.yonifra.agentrc" OR process == "AgentRC"' > ios-launch.log
+            tail -n 80 ios-launch.log
+            exit 1
+          fi
           pid="${result##*: }"
           test "$pid" -gt 1
           sleep 5
@@ -101,6 +91,7 @@ jobs:
           name: agent-rc-ios-diagnostics
           path: |
             ios-build.log
+            ios-launch.log
             agent-rc-ios-startup.png
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
