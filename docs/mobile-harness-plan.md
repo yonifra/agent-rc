@@ -1,6 +1,8 @@
 # Mobile harness control: planning record
 
-Status: discovery in progress. Implementation is not authorized by this plan yet.
+Status: the owner approved the implementation backlog on 2026-10-03 and
+authorized work to begin. Runtime feasibility work has started. Approval does
+not turn the unselected implementation details below into settled decisions.
 
 Confirmed requirements are separate from recommendations and unresolved
 decisions. The repository was inspected on 2026-10-01 and contains no existing
@@ -53,11 +55,13 @@ application code, project instructions, or documentation to preserve.
   - Additional host platforms and public-release scope [open].
 - Harness coverage [required: D02].
   - Official capabilities and limitations [documentation research complete;
-    runtime verification pending].
+    runtime verification partially complete; see results below].
   - Minimum supported capabilities and versions [open].
 - Architecture, persistence, operational constraints, and acceptance criteria
   [open; depend on the decisions above].
-- Final shared-understanding confirmation [pending].
+- Implementation backlog [approved 2026-10-03].
+- Detailed scope/security/integration decision gate [open:
+  GitHub issue #5].
 
 ## Research questions
 
@@ -117,3 +121,77 @@ No hosting vendor, cryptographic protocol, exact harness integration mechanism,
 dependency set, or release date has been selected. The confirmed topology is a
 mobile app, host companion, and hosted relay. Integrations/launchers are allowed;
 their detailed architecture remains open.
+
+## Runtime probes: 2026-10-03
+
+These are local, opt-in experiments, **not production adapters or a usable
+mobile app**. A passing narrow probe does not complete the corresponding
+feasibility issue. Question/permission types, active-turn interruption,
+conflict handling, and native local-TUI coexistence still need verification.
+
+| Harness / issue | Tested version | Runtime evidence | Remaining limitation / blocker |
+| --- | --- | --- | --- |
+| [Gemini #1](https://github.com/yonifra/agent-rc/issues/1) | CLI 0.46.0 | ACP v1 initialization succeeds and advertises session loading, rich prompts, and HTTP/SSE MCP. | `session/new` returns RPC -32000. The configured provider login rejects this client with `UNSUPPORTED_CLIENT`. A supported authentication/provider setup is needed; no live conversation or ordinary-TUI attachment was verified. |
+| [Copilot #2](https://github.com/yonifra/agent-rc/issues/2) | CLI 1.0.91 | ACP initialization, a fresh managed session, and two sequential synthetic prompts succeed; both replies stream through the same process and session ID. ACP also advertises session listing and closing. | This proves managed ACP execution, not native TUI attachment. A separate `joinSession()` fixture produced no attachment receipt in the tested headless invocation, so the extension route remains unverified. |
+| [Claude #3](https://github.com/yonifra/agent-rc/issues/3) | CLI 2.1.208 | Streaming SDK control initialization succeeds in safe mode with tools and MCP disabled. | The first prompt emits repeated `api_retry` events and no result within 120 seconds. The retry status is null, so no particular HTTP failure or root cause is established. Follow-ups, permissions, Channels, and TUI coexistence remain unverified. |
+| [Codex #4](https://github.com/yonifra/agent-rc/issues/4) | CLI 0.154.0 | After a successful first model turn, a second WebSocket client enumerates/resumes the loaded thread ID; its name change streams to the original client. A third connection rejoins while the original server process and client remain alive. | Rejoining a fresh thread before its first turn fails with `no rollout found`, for both tested persistent and ephemeral cases. The successful path used a persistent thread with history; this is not proof that every resume path preserves the live runtime. The configured model-catalog endpoint also emits a schema warning, although the model turn succeeds. |
+
+The Codex documentation explicitly labels the app-server/WebSocket integration
+experimental and unsupported for production. It is a feasibility candidate,
+not a production-support guarantee. No session was silently restarted or
+cloned to make a failing attachment test pass.
+
+### Reproduce
+
+Prerequisites: Python 3.11+, Node.js 20 with its experimental WebSocket flag,
+and the respective installed/authenticated CLI. No Python or npm dependencies
+are required. Run from the repository root:
+
+```sh
+python3 -m unittest discover -s spikes -p 'test_*.py' -v
+
+# Initialization and session creation; no model prompt:
+python3 spikes/probe_acp.py gemini
+python3 spikes/probe_acp.py copilot
+
+# These explicitly send synthetic prompts and can consume provider credits:
+python3 spikes/probe_acp.py copilot --live
+python3 spikes/probe_acp.py gemini --live
+python3 spikes/probe_claude.py --live
+node --experimental-websocket spikes/probe_codex.mjs --live
+
+# Reproduce the pre-turn Codex attachment limitation without model prompts:
+node --experimental-websocket spikes/probe_codex.mjs
+node --experimental-websocket spikes/probe_codex.mjs --ephemeral
+
+# Separate, currently unverified foreground-extension route:
+python3 spikes/probe_copilot_extension.py --live
+```
+
+The scripts create fresh temporary working directories and terminate only the
+processes they launch. They do not attach to existing user sessions. Live runs
+use the existing CLI authentication/configuration; the CLIs may retain synthetic
+session history or logs in their own state directories. The no-prompt Codex
+experiment uses a separate temporary state directory.
+
+Failures return nonzero rather than implying unsupported controls worked.
+CLI diagnostics remain on stderr; summaries contain capability/status evidence,
+not conversation contents. Do not publish raw CLI diagnostics without review.
+The Copilot extension fixture is copied into a disposable project only when its
+probe runs; it is not installed into this repository or the current session.
+
+### Decision gate
+
+[Issue #5](https://github.com/yonifra/agent-rc/issues/5) remains open. A
+Copilot-first managed-session pilot is now a test-backed candidate, but the
+enrollment/key lifecycle, E2EE protocol/library, relay hosting, supported
+capability floors, and local/remote interaction policy still require decisions.
+Claude/Gemini provider failures do not remove either harness from D02's required
+coverage, and the four feasibility issues remain open until their acceptance
+criteria are met.
+
+Additional probe references:
+[ACP initialization](https://agentclientprotocol.com/protocol/initialization),
+[ACP session setup](https://agentclientprotocol.com/protocol/session-setup),
+[Claude SDK control implementation](https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/_internal/query.py),
+[Copilot extension contract](https://github.com/github/copilot-sdk/blob/main/nodejs/docs/extensions.md).
