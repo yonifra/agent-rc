@@ -57,19 +57,35 @@ jobs:
       - name: Install iOS pods from the app workspace
         working-directory: apps/mobile/ios
         run: pod install
-      - name: Build standalone unsigned simulator app
+      - name: Build standalone simulator app
         run: |
           xcodebuild -workspace apps/mobile/ios/AgentRC.xcworkspace \
             -scheme AgentRC -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath native-build CODE_SIGNING_ALLOWED=NO \
             > ios-build.log 2>&1 || { tail -n 120 ios-build.log; exit 1; }
+      - name: Ad-hoc sign the simulator app for Keychain access
+        run: |
+          app=native-build/Build/Products/Release-iphonesimulator/AgentRC.app
+          python3 - "$app" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          bundle_id = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
+          entitlements = {
+              "application-identifier": bundle_id,
+              "keychain-access-groups": [bundle_id],
+          }
+          pathlib.Path("simulator-entitlements.plist").write_bytes(plistlib.dumps(entitlements))
+          PY
+          codesign --force --sign - --entitlements simulator-entitlements.plist "$app"
+          codesign --verify "$app"
           tar -czf agent-rc-ios-simulator.tar.gz \
             -C native-build/Build/Products/Release-iphonesimulator AgentRC.app
       - name: Check native iOS startup
         run: |
           device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for group in devices.values() for d in group if d["name"].startswith("iPhone")))')"
           xcrun simctl boot "$device"
+          trap 'xcrun simctl shutdown "$device"' EXIT
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" native-build/Build/Products/Release-iphonesimulator/AgentRC.app
           result="$(xcrun simctl launch "$device" dev.yonifra.agentrc)"
@@ -78,7 +94,15 @@ jobs:
           sleep 5
           kill -0 "$pid"
           xcrun simctl io "$device" screenshot agent-rc-ios-startup.png
-          xcrun simctl shutdown "$device"
+          xcrun swift scripts/check-ios-startup.swift agent-rc-ios-startup.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure()
+        with:
+          name: agent-rc-ios-diagnostics
+          path: |
+            ios-build.log
+            agent-rc-ios-startup.png
+          retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-rc-ios-simulator
