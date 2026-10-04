@@ -12,6 +12,7 @@ const config: ExpoConfig = {
   name: "Agent RC",
   slug: "agent-rc",
   version: "0.1.0",
+  icon: "./assets/icon.png",
   scheme: "agentrc",
   platforms: ["android", "ios"],
   userInterfaceStyle: "dark",
@@ -23,7 +24,13 @@ const config: ExpoConfig = {
       NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
     },
   },
-  android: { package: "com.yonifra.agentrc", versionCode },
+  android: {
+    package: "com.yonifra.agentrc", versionCode,
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-foreground.png",
+      backgroundColor: "#10261c",
+    },
+  },
   plugins: [
     "./plugins/with-upload-signing.cjs",
     "expo-dev-client",
