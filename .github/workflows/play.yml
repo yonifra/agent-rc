@@ -80,18 +80,16 @@ jobs:
           test -x "$tools/apksigner"
           apk=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           aab=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
-          "$tools/apksigner" verify --verbose --print-certs "$apk"
-          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/agent-rc-package.txt"
-          grep -F "package: name='com.yonifra.agentrc' versionCode='$ANDROID_VERSION_CODE'" "$RUNNER_TEMP/agent-rc-package.txt"
-          jarsigner -verify "$aab"
           keytool -exportcert -keystore "$ANDROID_UPLOAD_STORE_FILE" \
             -storepass:env ANDROID_UPLOAD_STORE_PASSWORD -alias "$ANDROID_UPLOAD_KEY_ALIAS" \
             -file "$RUNNER_TEMP/agent-rc-upload.der"
+          npx tsx scripts/verify-apk.ts "$tools/apksigner" "$apk" "$RUNNER_TEMP/agent-rc-upload.der"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/agent-rc-package.txt"
+          grep -F "package: name='com.yonifra.agentrc' versionCode='$ANDROID_VERSION_CODE'" "$RUNNER_TEMP/agent-rc-package.txt"
+          jarsigner -verify "$aab"
           keytool -printcert -jarfile "$aab" -rfc > "$RUNNER_TEMP/agent-rc-bundle.pem"
           openssl x509 -in "$RUNNER_TEMP/agent-rc-bundle.pem" -outform DER -out "$RUNNER_TEMP/agent-rc-bundle.der"
           cmp "$RUNNER_TEMP/agent-rc-upload.der" "$RUNNER_TEMP/agent-rc-bundle.der"
-          expected="$(sha256sum "$RUNNER_TEMP/agent-rc-upload.der" | cut -d ' ' -f 1)"
-          "$tools/apksigner" verify --print-certs "$apk" | grep -F "Signer #1 certificate SHA-256 digest: $expected"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-rc-play-${{ env.ANDROID_VERSION_CODE }}

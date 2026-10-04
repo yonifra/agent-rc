@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { verifyCertificateOutput } from "../../../scripts/verify-apk";
 
 const require = createRequire(import.meta.url);
 
@@ -38,4 +39,10 @@ test("Android release identity, explicit versioning and idempotent signing confi
   assert.ok(second.includes("signingConfig signingConfigs.upload"));
   assert.ok(second.includes('storePassword System.getenv("ANDROID_UPLOAD_STORE_PASSWORD")'));
   await assert.rejects(apply("// agent-rc: upload-key signing\ntruncated"), /Incomplete/);
+  const digest = "a".repeat(64);
+  verifyCertificateOutput(`Signer #1 certificate SHA-256 digest: ${digest}`, digest);
+  verifyCertificateOutput(`V2 Signer: certificate SHA-256 digest: ${digest}\nV3.1 Signer: certificate SHA-256 digest: ${digest}`, digest);
+  assert.throws(() => verifyCertificateOutput(`V2 Signer: public key SHA-256 digest: ${digest}`, digest));
+  assert.throws(() => verifyCertificateOutput(`V2 Signer: certificate SHA-256 digest: ${"b".repeat(64)}`, digest));
+  assert.throws(() => verifyCertificateOutput(`Signer #1 certificate SHA-256 digest: ${digest}\nSigner #2 certificate SHA-256 digest: ${"b".repeat(64)}`, digest));
 });
