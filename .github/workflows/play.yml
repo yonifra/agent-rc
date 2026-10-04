@@ -24,7 +24,6 @@ jobs:
       EXPO_NO_TELEMETRY: "1"
       EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID }}
       AGENT_RC_PLAY_RELEASE: "1"
-      ANDROID_UPLOAD_STORE_FILE: ${{ runner.temp }}/agent-rc-upload.jks
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -56,12 +55,13 @@ jobs:
           code = int(os.environ["GITHUB_RUN_NUMBER"]) * 100 + int(os.environ["GITHUB_RUN_ATTEMPT"])
           if not 0 < code <= 2100000000:
               raise SystemExit("Invalid Android versionCode")
-          file = pathlib.Path(os.environ["ANDROID_UPLOAD_STORE_FILE"])
+          file = pathlib.Path(os.environ["RUNNER_TEMP"]) / "agent-rc-upload.jks"
           with file.open("xb") as output:
               os.chmod(file, 0o600)
               output.write(base64.b64decode(os.environ["UPLOAD_KEYSTORE"], validate=True))
           with open(os.environ["GITHUB_ENV"], "a") as output:
               output.write(f"ANDROID_VERSION_CODE={code}\n")
+              output.write(f"ANDROID_UPLOAD_STORE_FILE={file}\n")
           PY
       - run: npm exec --workspace @agent-rc/mobile -- expo prebuild --no-install --platform android
       - name: Build signed AAB and APK
@@ -116,4 +116,4 @@ jobs:
         run: npx tsx scripts/play-upload.ts apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$ANDROID_VERSION_CODE"
       - name: Remove the temporary signing key
         if: always()
-        run: rm -f -- "$ANDROID_UPLOAD_STORE_FILE"
+        run: rm -f -- "$RUNNER_TEMP/agent-rc-upload.jks"

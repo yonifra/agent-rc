@@ -23,6 +23,8 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Validate GitHub Actions workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - run: npm run typecheck
       - run: npm test
       - run: python3 -m unittest discover -s spikes -p 'test_*.py'
