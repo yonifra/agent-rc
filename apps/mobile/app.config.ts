@@ -33,6 +33,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     "./plugins/with-upload-signing.cjs",
+    "./plugins/with-local-relay.cjs",
     "expo-dev-client",
     ["expo-camera", { cameraPermission: "Scan a pairing code displayed on your own computer.", recordAudioAndroid: false }],
     "expo-secure-store",

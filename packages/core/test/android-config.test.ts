@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { verifyCertificateOutput } from "../../../scripts/verify-apk";
 
@@ -45,4 +48,41 @@ test("Android release identity, explicit versioning and idempotent signing confi
   assert.throws(() => verifyCertificateOutput(`V2 Signer: public key SHA-256 digest: ${digest}`, digest));
   assert.throws(() => verifyCertificateOutput(`V2 Signer: certificate SHA-256 digest: ${"b".repeat(64)}`, digest));
   assert.throws(() => verifyCertificateOutput(`Signer #1 certificate SHA-256 digest: ${digest}\nSigner #2 certificate SHA-256 digest: ${"b".repeat(64)}`, digest));
+});
+
+test("Android network policy permits only the core's explicit local development hosts", async () => {
+  const plugin = require(fileURLToPath(new URL("../../../apps/mobile/plugins/with-local-relay.cjs", import.meta.url)));
+  const mods = plugin({ name: "Test", slug: "test" }).mods.android;
+  const manifest = { manifest: { application: [{ $: { "android:name": ".MainApplication" } }] } };
+  const result = await mods.manifest({
+    modRequest: { platform: "android", modName: "manifest" }, modResults: manifest,
+  });
+  assert.equal(result.modResults.manifest.application[0].$["android:networkSecurityConfig"], "@xml/agent_rc_network_security");
+  const directory = await mkdtemp(join(tmpdir(), "agent-rc-network-test-"));
+  try {
+    await mods.dangerous({
+      modRequest: { platform: "android", modName: "dangerous", platformProjectRoot: directory },
+    });
+    const xml = await readFile(join(directory, "app/src/main/res/xml/agent_rc_network_security.xml"), "utf8");
+    assert.ok(xml.includes('<base-config cleartextTrafficPermitted="false" />'));
+    assert.deepEqual([...xml.matchAll(/<domain includeSubdomains="false">([^<]+)<\/domain>/g)].map((match) => match[1]),
+      ["localhost", "127.0.0.1", "::1", "10.0.2.2"]);
+    assert.equal((xml.match(/<domain /g) ?? []).length, 4);
+    assert.ok(!xml.includes("<trust-anchors>"));
+  } finally { await rm(directory, { recursive: true }); }
+});
+
+test("native and Play branding have the required PNG dimensions and opacity", async () => {
+  for (const [file, width, height, colorType] of [
+    ["apps/mobile/assets/icon.png", 1024, 1024, 2],
+    ["apps/mobile/assets/adaptive-foreground.png", 1024, 1024, 6],
+    ["store/google-play/icon.png", 512, 512, 2],
+    ["store/google-play/feature-graphic.png", 1024, 500, 2],
+  ] as const) {
+    const png = await readFile(new URL(`../../../${file}`, import.meta.url));
+    assert.equal(png.subarray(1, 4).toString(), "PNG", file);
+    assert.equal(png.readUInt32BE(16), width, file);
+    assert.equal(png.readUInt32BE(20), height, file);
+    assert.equal(png[25], colorType, file);
+  }
 });

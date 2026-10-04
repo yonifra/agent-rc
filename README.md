@@ -44,6 +44,9 @@ For a physical phone, deploy the relay behind HTTPS and supply its `wss://`
 address to the companion. Loopback URLs are for local development only.
 Android emulators use `ws://10.0.2.2:8787` to reach the development host;
 physical devices need the hosted TLS endpoint.
+Android's native network policy mirrors the core's four explicit local hosts
+(`localhost`, `127.0.0.1`, `::1`, and `10.0.2.2`). It does not allow cleartext
+traffic to other hosts or change TLS certificate trust.
 
 Repeat `--session` to connect more harnesses. Session creation is deliberately
 local: the mobile app is not a code editor or a general-purpose shell, and it
