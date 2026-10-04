@@ -25,7 +25,7 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    package: "com.yonifra.agentrc", versionCode,
+    package: "com.yonifra.agentrc", versionCode, softwareKeyboardLayoutMode: "resize",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-foreground.png",
       backgroundColor: "#10261c",

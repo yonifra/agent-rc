@@ -91,7 +91,7 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
   }
   return <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
     <FlatList ref={list} data={session?.messages ?? []} keyExtractor={(message) => message.id}
-      contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+      style={{ flex: 1 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
       onScroll={({ nativeEvent }) => { follow.current = nativeEvent.contentOffset.y + nativeEvent.layoutMeasurement.height >= nativeEvent.contentSize.height - 80; }}
       scrollEventThrottle={100}
       onLayout={() => { if (follow.current) list.current?.scrollToEnd({ animated: false }); }}
@@ -133,6 +133,8 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
       {session?.requests.map((request) =>
         <RequestCard key={request.id} request={request} sessionId={summary.id} harness={summary.harness} enabled={online} now={now} submit={submit} />)}
       {!!session?.hiddenRequests && <Text style={styles.muted}>{session.hiddenRequests} more requests will appear as these are answered.</Text>}
+      </View>} />
+    <View style={styles.composer}>
       <View style={styles.terminalPrompt}>
         <Text accessibilityElementsHidden style={styles.terminalPromptMark}>$</Text>
         <TextInput accessibilityLabel="Instruction draft" multiline maxLength={MAX_TEXT} value={draft} onChangeText={change}
@@ -145,6 +147,6 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
       </Dictation>
       {pending && <Text style={styles.muted}>Awaiting confirmation. Review the conversation before retrying any work.</Text>}
       {pending && <Button title="Check unconfirmed delivery" disabled={!online} onPress={check} />}
-      </View>} />
+    </View>
   </KeyboardAvoidingView>;
 }

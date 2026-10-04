@@ -32,6 +32,8 @@ export const styles = StyleSheet.create({
   terminalMessage: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 10 },
   terminalPrompt: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   terminalPromptMark: { color: colors.accent, fontFamily: "monospace", fontSize: 16, lineHeight: 24, paddingTop: 12 },
+  composer: { width: "100%", maxWidth: 900, alignSelf: "center", padding: 16, gap: 12,
+    backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.border },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 16, gap: 8 },
   input: { minHeight: 48, color: colors.text, backgroundColor: colors.background,
     borderColor: colors.border, borderWidth: 1, borderRadius: 6, padding: 12, fontSize: 16 },
