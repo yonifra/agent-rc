@@ -82,6 +82,11 @@ The dedicated Google project is `agent-rc-play-726718`, with billing disabled.
 The current GitHub plan does not support required reviewers on this private
 repository; manual dispatch, the `main` deployment-branch rule, and the
 repository/workflow-specific OIDC condition are enforced instead.
+This repository uses GitHub's immutable OIDC subject:
+`repo:yonifra@726718/agent-rc@1402833769:environment:google-play`.
+When configuring another repository, inspect
+`gh api repos/OWNER/REPO/actions/oidc/customization/sub` rather than assuming
+the older name-only subject format.
 
 The environment needs these secrets:
 
