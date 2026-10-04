@@ -10,3 +10,10 @@ apps/mobile/dist
 .env.*
 *.log
 spikes
+*.jks
+*.keystore
+*.p12
+*.p8
+gha-creds-*.json
+*.service-account.json
+.playwright-mcp

@@ -63,6 +63,68 @@ not an app-store release. Physical iPhone installation requires Apple signing
 and provisioning; a simulator artifact is not a substitute. The workflow does
 not create accounts, upload to stores, or accept release agreements.
 
+### Google Play release builds
+
+The Android package is **`com.yonifra.agentrc`**. The iOS bundle identifier is
+unchanged. The separate **Google Play internal draft** workflow produces an
+upload-key-signed AAB and APK, rather than reusing the debug-signed preview.
+It runs only from `main`, is serialized, and uses the `google-play` GitHub
+environment. Configure required reviewers on that environment when supported
+by the repository's GitHub plan.
+
+The environment needs these secrets:
+
+- `ANDROID_UPLOAD_KEYSTORE_BASE64`: base64 of the private upload keystore.
+- `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, and
+  `ANDROID_UPLOAD_KEY_PASSWORD`: the keystore's signing credentials.
+
+For automated upload, also configure these environment variables:
+
+- `GOOGLE_WORKLOAD_IDENTITY_PROVIDER`: the full Google OIDC provider resource.
+- `GOOGLE_PLAY_SERVICE_ACCOUNT`: the app-specific publisher service account.
+
+The Google project must enable the Google Play Developer and IAM Credentials
+APIs. Restrict the provider to this repository's numeric owner/repository IDs,
+`refs/heads/main`, and the `google-play` environment subject. Grant the
+federated identity `roles/iam.workloadIdentityUser` only on the dedicated
+service account. In Play Console, give that account testing-release access
+only to Agent RC; do not grant production publishing or account-wide Admin.
+No service-account JSON key is needed.
+
+```sh
+# Build signed artifacts for the first manual Console upload:
+gh workflow run play.yml --ref main -f upload=false
+
+# Later: build, verify, and save the latest internal draft through the API:
+gh workflow run play.yml --ref main -f upload=true
+```
+
+Upload mode replaces the existing **internal draft**, preserving non-draft
+releases. It does not roll out to testers or production. If another release is
+in review, the edit fails instead of cancelling that review. The API response's
+version and SHA-256 must match the uploaded bundle before the edit is committed.
+Initial app registration, terms, Play App Signing, and the first manual upload
+must be completed in Play Console before API publishing can work.
+
+`versionCode` is `workflow run number * 100 + run attempt`. New workflow runs
+therefore use new codes; an old run cannot overwrite a newer internal release.
+Manual builds set an unused `ANDROID_VERSION_CODE`. Expo's config plugin
+preserves signing across prebuild and reads credentials only from the build
+environment. Play builds fail if their upload key or version is missing.
+
+Android SDK Build Tools provide `apksigner` for APK verification:
+
+```sh
+sdkmanager --install 'build-tools;37.0.0'
+# Accept Google's SDK license only after reviewing it.
+/opt/homebrew/share/android-commandlinetools/build-tools/37.0.0/apksigner \
+  verify --verbose --print-certs path/to/app-release.apk
+```
+
+AABs use JAR signing, not `apksigner`. The workflow checks both formats against
+the expected upload certificate and checks the APK's package/version before
+offering the artifacts or uploading to Play.
+
 ## Companion behavior
 
 The supported integration series are Copilot `1.0.91+` within `1.0.x`, Codex

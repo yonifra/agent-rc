@@ -8,3 +8,10 @@ apps/mobile/ios/
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
+*.p12
+*.p8
+gha-creds-*.json
+*.service-account.json
+.playwright-mcp/

@@ -1,6 +1,13 @@
 import type { ExpoConfig } from "expo/config";
 
 const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
+const versionCode = Number(process.env.ANDROID_VERSION_CODE ?? 1);
+if (!Number.isSafeInteger(versionCode) || versionCode < 1 || versionCode > 2_100_000_000) {
+  throw new Error("ANDROID_VERSION_CODE must be a positive integer no greater than 2100000000");
+}
+if (process.env.AGENT_RC_PLAY_RELEASE === "1" && !process.env.ANDROID_VERSION_CODE) {
+  throw new Error("Play builds require an explicit, unused ANDROID_VERSION_CODE");
+}
 const config: ExpoConfig = {
   name: "Agent RC",
   slug: "agent-rc",
@@ -16,8 +23,9 @@ const config: ExpoConfig = {
       NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
     },
   },
-  android: { package: "dev.yonifra.agentrc" },
+  android: { package: "com.yonifra.agentrc", versionCode },
   plugins: [
+    "./plugins/with-upload-signing.cjs",
     "expo-dev-client",
     ["expo-camera", { cameraPermission: "Scan a pairing code displayed on your own computer.", recordAudioAndroid: false }],
     "expo-secure-store",
