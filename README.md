@@ -47,7 +47,9 @@ tunnel URL and requires pairing again, without changing saved Keychain profiles.
 Pairing and history are not saved across restarts. The generated URL is public,
 but the relay still requires pairing capabilities and routes end-to-end encrypted
 messages. This is a development/testing shortcut, not an always-on hosted service.
-It does not enable background push alerts.
+Background push is opt-in and requires the operator credentials described under
+[Dictation and notifications](#dictation-and-notifications); starting the launcher
+alone does not enable it.
 
 ### Manual startup and native development
 
@@ -113,9 +115,13 @@ then follow the Play installation link. Internal testing is not a public search
 listing; production remains inactive. Existing selected tester lists are managed
 in Play Console, not added automatically by the publishing workflow.
 
-Version 701 includes the original app icon. The English store listing, feature
-graphic and four screenshots are saved, but Google currently blocks submission
-for review until the owner completes the remaining dashboard setup (privacy
+Version **0.2.0 (1101)** is available to internal testers, with smoother streaming,
+distinct message roles, grouped sessions and a keyboard-safe icon composer.
+Foreground completion/input alerts include haptic feedback; background push
+still requires the owner's FCM V1 credential in Expo.
+The English store listing, feature graphic and four screenshots are saved, but
+Google currently blocks submission for review until the owner completes the
+remaining dashboard setup (privacy
 policy, app-content declarations, category and contact details). Until setup and
 review are complete, Play shows `com.yonifra.agentrc (unreviewed)`. This does not
 prevent the active internal release from being installed.
@@ -150,6 +156,12 @@ The capture script changes only the selected emulator's resolution/density to
 their accessibility labels. No AI provider calls or real code edits occur.
 Invitations expire after five minutes; restart the fixture if pairing expires.
 Never capture private conversations for store assets.
+
+For the deterministic native interaction exercise, add `--exercise` to **both**
+commands and choose a separate output directory. It checks paused-stream reading
+position, automatic following after scrolling down, completion/input alerts, and
+composer bounds above the portrait and landscape keyboards. The signed 1101 APK
+passed this exercise at 360dp width; it does not establish FCM background delivery.
 
 The original icon and feature graphic are labeled as AI-assisted artwork in
 Play Console. Screenshots are unmodified native captures, not AI-rendered UI.

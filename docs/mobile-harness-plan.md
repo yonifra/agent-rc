@@ -248,15 +248,31 @@ itself certify a physical device, configure push credentials, provision a
 hosted relay, or authorize a public production release.
 
 The separately authorized Google Play internal test is now active for
-`com.yonifra.agentrc`, version 701, with the original app icon. Signed build
-[37200623072](https://github.com/yonifra/agent-rc/actions/runs/37200623072)
+`com.yonifra.agentrc`, version **0.2.0 (1101)**, with the original app icon. Signed build
+[37242769617](https://github.com/yonifra/agent-rc/actions/runs/37242769617)
 and same-source CI
-[37200621821](https://github.com/yonifra/agent-rc/actions/runs/37200621821)
+[37242769867](https://github.com/yonifra/agent-rc/actions/runs/37242769867)
 passed. The release APK also completed native Android pairing, conversation,
 editable-draft and permission-response flows over the real encrypted
 relay/controller path; only the harness supplied synthetic screenshot content.
-That native exercise found and fixed Android's missing local-relay exception
+The earlier native exercise fixed Android's missing local-relay exception
 without permitting cleartext hosted relays or changing TLS trust.
+
+The 1101 native exercise at 360dp width confirmed that scrolling up keeps the
+reading anchor fixed across four controlled stream bursts (325px in every
+sample), scrolling down resumes following, and input/action controls stay above
+both portrait and landscape keyboards. Android fullscreen IME extraction is
+disabled. The UI differentiates user/agent messages, groups sessions by project,
+and retains terminal-style Markdown, editable drafts and explicit send actions.
+Native local completion/input notifications appeared, and Android's vibrator
+service recorded completed app haptic effects. These checks use a task-owned
+AOSP emulator, not physical-device or background FCM certification.
+
+Expo project linkage, Firebase Android client configuration and a shared
+push-capable relay/launcher are configured. **The owner must connect the FCM V1
+server credential in Expo before real background delivery can be verified.**
+The app requires per-host opt-in; provider failures remain explicit. No server
+credential is embedded in the app or committed to the repository.
 
 Four genuine screenshots and original Play artwork are saved with the English
 listing. Submission is blocked on the owner's remaining app setup and policy

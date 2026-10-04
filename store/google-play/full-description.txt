@@ -3,10 +3,10 @@ Your desk. Within reach.
 Agent RC is a mobile remote control for AI coding sessions you explicitly connect on computers you own. Follow the conversation, review requests and send the next instruction without returning to your desk.
 
 STAY CONNECTED
-Pair your Mac by scanning or pasting a short-lived invitation from the companion. Browse connected sessions, read conversation and activity, and reconnect to the same running session.
+Pair your Mac by scanning or pasting a short-lived invitation from the companion. Browse sessions grouped by project, switch between sessions and reconnect to the same running session. Follow streamed output automatically, or scroll up to read without losing your place.
 
 KEEP CONTROL
-Review supported permission and question requests before responding. Write a follow-up, edit the draft and send it when you are ready. Interrupt supported active work from the session screen.
+Review supported permission and question requests before responding. Distinct user and agent messages keep the terminal-style conversation readable. Write a follow-up in the keyboard-safe composer, edit the draft and send it when you are ready. Interrupt supported active work from the session screen.
 
 PRIVATE BETWEEN YOUR DEVICES
 Conversation and control messages are end-to-end encrypted between your phone and companion. The relay routes encrypted messages and cannot read their contents. Pair only from a trusted screen on your own computer.
@@ -15,6 +15,6 @@ SPEAK, THEN REVIEW
 Dictation edits an unsent draft; it never sends an instruction automatically. On-device recognition is requested by default. Availability depends on your device and language, and cloud speech requires your explicit consent.
 
 EARLY INTERNAL PREVIEW
-This app requires the Agent RC macOS companion, a reachable relay and separately configured coding-harness access. It does not include a hosted relay or AI subscription. Adapter capabilities vary; this is not automatic control of arbitrary open terminal windows. Background alerts require additional operator configuration and are not enabled in this preview.
+This app requires the Agent RC macOS companion, a reachable relay and separately configured coding-harness access. It does not include a hosted relay or AI subscription. Adapter capabilities vary; this is not automatic control of arbitrary open terminal windows. Foreground completion and input alerts support haptic feedback. Background alerts require operator push credentials and per-computer opt-in; sound and vibration depend on your device settings.
 
 Screenshots show the real app with clearly labeled synthetic example sessions. Agent RC is an independent app, not an official client of any coding-harness provider.
