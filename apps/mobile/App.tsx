@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StatusBar, Text, View } from "react-native";
+import { Alert, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StatusBar, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
@@ -11,15 +11,19 @@ import { useAlerts } from "./src/useAlerts";
 import { PairScreen } from "./src/screens";
 import { SessionScreen } from "./src/SessionScreen";
 import { HostBrowser, SessionSwitcher } from "./src/SessionBrowser";
-import { ActionRow, colors, IconButton, styles } from "./src/ui";
+import { ActionRow, IconButton, Status, styles } from "./src/ui";
 
 function Application() {
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const compactKeyboard = window.height < 500 || window.fontScale > 1.3;
   const [roomId, setRoom] = useState<string>();
   const [sessionId, setSession] = useState<string>();
   const [pairing, setPairing] = useState(false);
   const [settings, setSettings] = useState(false);
   const [switcher, setSwitcher] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
   const [message, setMessage] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
   const [pushBusy, setPushBusy] = useState(false);
@@ -44,10 +48,25 @@ function Application() {
   const summary = host?.state.snapshot?.sessions.find((value) => value.id === sessionId);
   const selected = host?.state.snapshot?.selected;
   const known = !roomId || Boolean(host);
-  function openHost(id: string) { Keyboard.dismiss(); setRoom(id); setSession(undefined); setMessage(undefined); setSettings(false); }
+  function openHost(id: string) { Keyboard.dismiss(); setRoom(id); setSession(undefined); setMessage(undefined); setSettings(false); setDetails(false); }
   function openSession(room: string, session: string) {
-    Keyboard.dismiss(); setRoom(room); setSession(session); setMessage(undefined); setSettings(false); setPairing(false);
+    Keyboard.dismiss(); setRoom(room); setSession(session); setMessage(undefined); setSettings(false); setPairing(false); setDetails(false);
   }
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboard(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  useEffect(() => {
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (Keyboard.isVisible()) { Keyboard.dismiss(); return true; }
+      if (pairing) { setPairing(false); return true; }
+      if (sessionId) { setSession(undefined); return true; }
+      if (roomId) { setRoom(undefined); return true; }
+      return false;
+    });
+    return () => listener.remove();
+  }, [pairing, roomId, sessionId]);
   useEffect(() => {
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
@@ -72,6 +91,11 @@ function Application() {
       catch (failure) { setMessage(failure instanceof Error ? failure.message : "Could not reconcile session state"); }
     }
   }, [roomId, sessionId, online]);
+  useEffect(() => {
+    if (online && sessionId && !summary) {
+      setSession(undefined); setMessage("That session is no longer available. Choose a connected session.");
+    }
+  }, [online, sessionId, summary]);
   useEffect(() => {
     if (!asked.current && Object.values(remote.hosts).some((value) => value.state.status === "online")) {
       asked.current = true;
@@ -118,19 +142,25 @@ function Application() {
   return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
     <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
       <StatusBar barStyle="light-content" />
-      <View style={styles.header}>
+      {summary && keyboard && compactKeyboard ? <View style={[styles.between, { paddingHorizontal: 12, paddingVertical: 4 }]}>
+        <Text numberOfLines={1} style={[styles.small, styles.grow]}>{summary.name} / {summary.harness}</Text>
+        <Status value={summary.status} online={Boolean(online)} />
+      </View> : <View style={styles.header}>
         {roomId && !pairing && <IconButton title={sessionId ? "Back to projects" : "Back to computers"} icon="back" onPress={() => {
           Keyboard.dismiss(); if (sessionId) setSession(undefined); else setRoom(undefined);
         }} />}
         <View style={styles.grow}>
+          {summary && <Text numberOfLines={1} style={styles.small}>{host?.phone.pairing.hostName}</Text>}
           <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>{summary?.name ?? host?.phone.pairing.hostName ?? "Agent RC"}</Text>
-          <Text numberOfLines={1} style={styles.small}>{summary ? `${host?.phone.pairing.hostName} / ${summary.harness}` :
-            host ? (online ? "Encrypted and verified / projects" : "Offline / controls disabled") : "YOUR COMPUTERS / CODING SESSIONS"}</Text>
+          {summary ? <View style={styles.row}><Text style={styles.small}>{summary.harness}</Text>
+            <Status value={summary.status} online={Boolean(online)} /></View> :
+            <Text numberOfLines={1} style={styles.small}>{host ? (online ? "Encrypted and verified / projects" : "Offline / controls disabled") : "YOUR COMPUTERS / CODING SESSIONS"}</Text>}
         </View>
+        {summary && <IconButton title="Session details" icon="info" onPress={() => { Keyboard.dismiss(); setDetails(true); }} />}
         {host && <IconButton title={summary ? "Switch session" : "Computer settings"} icon={summary ? "sessions" : "settings"}
           onPress={() => { Keyboard.dismiss(); if (summary) setSwitcher(true); else setSettings(true); }} />}
         {!host && <IconButton title="Pair host" icon="qr" onPress={() => setPairing(true)} />}
-      </View>
+      </View>}
       {banner && <View style={[styles.banner, styles.between, { top: insets.top + 64 }]}>
         <Text accessibilityRole="alert" accessibilityLabel={banner} numberOfLines={2} style={[styles.error, styles.grow]}>{banner}</Text>
         <IconButton title="Dismiss message" icon="close" onPress={() => {
@@ -150,6 +180,7 @@ function Application() {
       }} /> : summary && roomId && client ? <SessionScreen key={`${roomId}.${summary.id}`}
         summary={summary} session={selected?.id === summary.id ? selected : null} online={Boolean(online)}
         draft={drafts.text} ready={drafts.ready} pending={drafts.pending} now={client.now()} change={drafts.edit}
+        keyboard={keyboard} compact={keyboard && compactKeyboard} details={details} closeDetails={() => setDetails(false)}
         send={send} check={() => { try { drafts.check(client); } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Delivery check failed"); } }}
         submit={submit} error={setMessage} /> :
         <HostBrowser hosts={remote.hosts} roomId={roomId} loading={remote.loading} openHost={openHost}
@@ -177,7 +208,7 @@ function Application() {
               onPress={() => Alert.alert("Revoke access?", "This phone will lose access until you pair again from the computer.",
                 [{ text: "Cancel", style: "cancel" }, { text: "Revoke", style: "destructive", onPress: () => submit({ action: "revoke" }) }])} />
             <ActionRow title="Forget saved pairing" icon="trash" destructive onPress={forget} />
-            {host?.state.error && <Text selectable style={styles.error}>{host.state.error}</Text>}
+            {(message || host?.state.error) && <Text selectable style={styles.error}>{message || host?.state.error}</Text>}
           </ScrollView>
         </View></View>
       </Modal>

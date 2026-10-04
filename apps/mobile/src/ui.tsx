@@ -52,7 +52,7 @@ export const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 14, gap: 10 },
   input: { minHeight: 46, color: colors.text, backgroundColor: colors.background,
     borderColor: colors.border, borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 15 },
-  iconButton: { width: 46, height: 46, justifyContent: "center", alignItems: "center",
+  iconButton: { width: 44, height: 44, justifyContent: "center", alignItems: "center",
     borderRadius: 9, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   primaryButton: { backgroundColor: colors.accent, borderColor: colors.accent },
   selectedButton: { borderColor: colors.warning, backgroundColor: colors.raised },

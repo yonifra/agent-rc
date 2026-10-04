@@ -349,6 +349,8 @@ and `> AGENT` labels. Markdown remains selectable and terminal-styled.
 Project groups and the session switcher keep navigation stable as job statuses
 change. Icon controls retain descriptive accessibility labels; permission and
 question choices keep their explanatory text beside the action icon.
+The Android editor disables fullscreen IME extraction in landscape, and compact
+keyboard layouts reserve space for the composer rather than navigation chrome.
 
 Dictation inserts an editable draft and never sends it. On-device processing
 is required by default; if unsupported, it fails without silently using a

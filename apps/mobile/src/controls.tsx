@@ -1,13 +1,14 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Alert, AppState, Keyboard, Modal, Platform, Switch, Text, TextInput, View } from "react-native";
+import { Alert, AppState, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { ExpoSpeechRecognitionModule as Speech, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { MAX_TEXT, type Action, type PendingRequest } from "@agent-rc/core";
 import { ActionRow, IconButton, colors, styles } from "./ui";
 import { dictatedDraft, speechOptions } from "./speech";
 
-export function Dictation({ draft, change, recordingChanged, disabled, error, children }: {
+export function Dictation({ draft, change, recordingChanged, disabled, error, children, compact }: {
   draft: string; change(value: string): void; recordingChanged(value: boolean): void; disabled: boolean; error(message: string): void;
   children?: ReactNode;
+  compact?: boolean;
 }) {
   const [recording, setRecording] = useState(false);
   const [cloud, setCloud] = useState(false);
@@ -62,19 +63,23 @@ export function Dictation({ draft, change, recordingChanged, disabled, error, ch
       <IconButton title="Speech options" icon="settings" disabled={recording} onPress={() => { Keyboard.dismiss(); setOptionsOpen(true); }} />
       {children}
     </View>
-    <Text style={styles.small}>{recording ? "REC / " : ""}{cloud ? "Cloud speech permitted" : "On-device speech"} / {draft.length}/{MAX_TEXT}</Text>
+    {(!compact || recording || cloud) && <Text style={styles.small}>{recording ? "REC / " : ""}{cloud ? "Cloud speech permitted" : "On-device speech"} / {draft.length}/{MAX_TEXT}</Text>}
     <Modal visible={optionsOpen} transparent animationType="fade" onRequestClose={() => setOptionsOpen(false)}>
-      <View style={{ flex: 1, backgroundColor: "#000000aa", justifyContent: "center", padding: 16 }}>
-        <View style={styles.card} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={styles.heading}>Speech options</Text>
+      <KeyboardAvoidingView style={styles.grow} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <View style={styles.scrim}>
+        <View style={styles.sheet} accessibilityViewIsModal>
+          <View style={styles.between}><Text accessibilityRole="header" style={styles.heading}>Speech options</Text>
+            <IconButton title="Close speech options" icon="close" onPress={() => setOptionsOpen(false)} /></View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
           <Text style={styles.text}>Language code</Text>
           <TextInput accessibilityLabel="Dictation language code" value={language} onChangeText={setLanguage}
-            autoCapitalize="none" autoCorrect={false} maxLength={24} style={styles.input} placeholderTextColor={colors.muted} />
+            disableFullscreenUI autoCapitalize="none" autoCorrect={false} maxLength={24} style={styles.input} placeholderTextColor={colors.muted} />
           <ActionRow title={cloud ? "Use on-device only" : "Allow cloud speech"} icon={cloud ? "shield" : "globe"} onPress={chooseCloud} />
           <Text style={styles.muted}>Recording only edits an unsent draft. Audio is never sent through the relay.</Text>
-          <IconButton title="Close speech options" icon="check" onPress={() => setOptionsOpen(false)} />
+          </ScrollView>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   </View>;
 }

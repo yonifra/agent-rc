@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { writeFile, unlink } from "node:fs/promises";
+import { readFile, writeFile, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,6 +14,7 @@ import { createRelay } from "../packages/relay/src/server";
 const { values } = parseArgs({ options: { output: { type: "string" }, exercise: { type: "boolean" } } });
 if (!values.output) throw new Error("Pass --output /private/path/pairing.json; the invitation expires in five minutes");
 const output = resolve(values.output);
+const advanceFile = `${output}.advance`;
 const relay = createRelay();
 relay.server.listen(0, "127.0.0.1");
 await once(relay.server, "listening");
@@ -46,8 +47,18 @@ const controller = new Controller(profile.pairing.hostName, async (name, _cwd, e
     } else if (values.exercise && text === "stream") {
       const key = randomUUID();
       for (let index = 1; index <= 80; index++) {
-        await delay(250, undefined, { signal });
+        await delay(125, undefined, { signal });
         events.assistant(`LIVE STEP ${String(index).padStart(2, "0")}: synthetic streaming output remains stable.\n\n`, key);
+        // Burst boundaries let native accessibility inspection run without ending the active turn.
+        if (index % 4 === 0) {
+          while (true) {
+            signal.throwIfAborted();
+            const progress = await readFile(advanceFile, "utf8");
+            if (!/^\d+$/.test(progress)) throw new Error("Invalid native exercise progress");
+            if (Number(progress) >= index / 4) break;
+            await delay(100, undefined, { signal });
+          }
+        }
       }
     } else {
       events.assistant("The example settings screen is ready for review. Reconnect now preserves the unsent draft, and the connection status is easier to find.", randomUUID());
@@ -58,7 +69,12 @@ const controller = new Controller(profile.pairing.hostName, async (name, _cwd, e
 }));
 const bridge = new HostBridge(profile, controller, async () => {});
 let wroteInvitation = false;
+let wroteControl = false;
 try {
+  if (values.exercise) {
+    await writeFile(advanceFile, "0", { mode: 0o600, flag: "wx" });
+    wroteControl = true;
+  }
   const sessionId = await controller.add("copilot", process.cwd(), "example-app");
   const ack = await controller.execute({
     id: randomUUID(), bootId: controller.bootId, expiresAt: Date.now() + 30_000,
@@ -80,4 +96,5 @@ try {
   controller.stop();
   await relay.close();
   if (wroteInvitation) await unlink(output);
+  if (wroteControl) await unlink(advanceFile);
 }

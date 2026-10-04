@@ -3,7 +3,7 @@ import { AccessibilityInfo, type FlatList, type NativeScrollEvent, type NativeSy
 import type { Message } from "@agent-rc/core";
 import { TailFollow } from "./conversation-state";
 
-export function useConversationScroll() {
+export function useConversationScroll(ready: boolean) {
   const list = useRef<FlatList<Message>>(null);
   const policy = useRef(new TailFollow()).current;
   const [paused, setPaused] = useState(false);
@@ -14,7 +14,7 @@ export function useConversationScroll() {
   const reduceMotion = useRef(false);
   const cancel = () => { clearTimeout(timer.current); timer.current = undefined; };
   function follow() {
-    if (!policy.following || policy.interacting || timer.current) return;
+    if (!ready || !policy.following || policy.interacting || timer.current) return;
     timer.current = setTimeout(() => {
       timer.current = undefined;
       if (!policy.following || policy.interacting) return;
@@ -28,6 +28,7 @@ export function useConversationScroll() {
     const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => { reduceMotion.current = value; });
     return () => { cancel(); clearTimeout(endDrag.current); listener.remove(); };
   }, []);
+  useEffect(() => { if (ready) follow(); }, [ready]);
   return {
     list, paused,
     resume() { policy.resume(); setPaused(false); follow(); },

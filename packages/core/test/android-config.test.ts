@@ -88,6 +88,7 @@ test("native and Play branding have the required PNG dimensions and opacity", as
   for (const [file, width, height, colorType] of [
     ["apps/mobile/assets/icon.png", 1024, 1024, 2],
     ["apps/mobile/assets/adaptive-foreground.png", 1024, 1024, 6],
+    ["apps/mobile/assets/notification-icon.png", 96, 96, 6],
     ["store/google-play/icon.png", 512, 512, 2],
     ["store/google-play/feature-graphic.png", 1024, 500, 2],
   ] as const) {

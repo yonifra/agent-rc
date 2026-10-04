@@ -1,31 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, FlatList, Keyboard, Modal, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, Keyboard, Modal, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_TEXT, type Action, type Message, type Session, type SessionSummary, autoApprovalChoice } from "@agent-rc/core";
 import { Dictation, RequestCard } from "./controls";
 import { MessageRow } from "./Conversation";
 import { useConversationScroll } from "./useConversationScroll";
-import { colors, IconButton, Status, styles } from "./ui";
+import { colors, IconButton, styles } from "./ui";
 
-export function SessionScreen({ summary, session, online, draft, ready, pending, now, change, send, check, submit, error }: {
+export function SessionScreen({ summary, session, online, draft, ready, pending, now, change, send, check, submit, error,
+  keyboard, compact, details, closeDetails }: {
   summary: SessionSummary; session: Session | null; online: boolean; draft: string; ready: boolean; pending: boolean;
   now: number; change(value: string): void; send(): void; check(): void; submit(action: Action): void; error(message: string): void;
+  keyboard: boolean; compact: boolean; details: boolean; closeDetails(): void;
 }) {
-  const scroll = useConversationScroll();
+  const scroll = useConversationScroll(Boolean(session));
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const minimumInputHeight = Math.max(44, Math.ceil(22 * fontScale + 20));
   const approved = useRef(new Set<string>());
   const [recording, setRecording] = useState(false);
   const [autoApprove, setAutoApprove] = useState(false);
-  const [details, setDetails] = useState(false);
-  const [keyboard, setKeyboard] = useState(false);
   const running = ["running", "waiting", "connecting"].includes(summary.status);
   const canSend = online && ready && !running && !pending && !recording && summary.status !== "ended" &&
     summary.capabilities.send && Boolean(draft.trim());
-  useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboard(true));
-    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(false));
-    return () => { show.remove(); hide.remove(); };
-  }, []);
   useEffect(() => {
     if (!online) { approved.current.clear(); return; }
     if (!autoApprove) return;
@@ -46,12 +43,6 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
   }
   const renderMessage = useCallback(({ item }: { item: Message }) => <MessageRow message={item} />, []);
   return <View style={styles.grow}>
-    <View style={styles.sessionTools}>
-      <Status value={summary.status} online={online} />
-      <View style={styles.grow} />
-      {autoApprove && <Text style={styles.error}>Auto-approve on</Text>}
-      <IconButton title="Session details" icon="info" onPress={() => { Keyboard.dismiss(); setDetails(true); }} />
-    </View>
     <View style={styles.grow}>
       <FlatList ref={scroll.list} data={session?.messages ?? []} keyExtractor={(message) => message.id}
         renderItem={renderMessage} style={styles.grow} contentContainerStyle={styles.transcript}
@@ -71,17 +62,19 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
         </View>} />
       {scroll.paused && <IconButton title="Jump to latest output" icon="down" primary style={styles.latest} onPress={scroll.resume} />}
     </View>
-    <View style={[styles.composer, { paddingBottom: keyboard ? 8 : Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.composer, { paddingBottom: keyboard ? 8 : Math.max(insets.bottom, 8) },
+      compact && { paddingTop: 4, paddingBottom: 4, gap: 4 }]}>
       <View style={styles.prompt}>
         <Text accessible={false} style={styles.promptMark}>$</Text>
-        <TextInput accessibilityLabel="Instruction draft" multiline maxLength={MAX_TEXT} value={draft} onChangeText={change}
+        <TextInput accessibilityLabel="Instruction draft" multiline disableFullscreenUI maxLength={MAX_TEXT} value={draft} onChangeText={change}
           editable={ready && !recording} placeholder={ready ? "Enter instruction..." : "Loading saved draft..."}
           autoCorrect={false} autoCapitalize="none" placeholderTextColor={colors.muted}
-          style={[styles.draft, keyboard && { maxHeight: 72 }]} />
+          style={[styles.draft, { minHeight: minimumInputHeight,
+            maxHeight: Math.max(minimumInputHeight, compact ? 44 : keyboard ? 72 : 104) }]} />
       </View>
-      <Dictation draft={draft} change={change} recordingChanged={setRecording} disabled={!ready} error={error}>
+      <Dictation draft={draft} change={change} recordingChanged={setRecording} disabled={!ready} error={error} compact={compact}>
         {keyboard && <IconButton title="Hide keyboard" icon="keyboard" onPress={Keyboard.dismiss} />}
-        <IconButton title={autoApprove ? "Disable auto-approval" : "Auto-approve tools"} icon="shield" selected={autoApprove}
+        <IconButton title={autoApprove ? "Disable auto-approval" : "Auto-approve tools"} icon={autoApprove ? "shieldCheck" : "shield"} selected={autoApprove}
           destructive={autoApprove} disabled={!online || !summary.capabilities.permissions} onPress={() => {
             if (autoApprove) { setAutoApprove(false); approved.current.clear(); return; }
             Alert.alert("Auto-approve every tool?", "Future tool requests in this session may run commands and change or delete files without review. Questions still require an answer.",
@@ -96,12 +89,12 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
             else if (pending) check(); else sendExplicitly();
           }} />
       </Dictation>
-      {pending && <Text style={styles.small}>Instruction sent; awaiting completion.</Text>}
+      {autoApprove && !compact && <Text style={styles.error}>Auto-approve is on for this session.</Text>}
     </View>
-    <Modal visible={details} transparent animationType="slide" onRequestClose={() => setDetails(false)}>
+    <Modal visible={details} transparent animationType="slide" onRequestClose={closeDetails}>
       <View style={styles.scrim}><View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]} accessibilityViewIsModal>
         <View style={styles.between}><Text style={styles.heading}>Session details</Text>
-          <IconButton title="Close session details" icon="close" onPress={() => setDetails(false)} /></View>
+          <IconButton title="Close session details" icon="close" onPress={closeDetails} /></View>
         <ScrollView><Text selectable style={styles.text}>{summary.name}{"\n"}{summary.harness} / {summary.version}{"\n\n"}
           {summary.capabilities.note}{"\n\n"}{summary.detail}{"\n\n"}Session {summary.id}</Text></ScrollView>
       </View></View>
