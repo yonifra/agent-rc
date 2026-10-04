@@ -72,6 +72,17 @@ It runs only from `main`, is serialized, and uses the `google-play` GitHub
 environment. Configure required reviewers on that environment when supported
 by the repository's GitHub plan.
 
+For this installation, the upload-key backup is
+`~/.agent-rc/signing/com.yonifra.agentrc-upload.p12` (private file permissions).
+Its password is in macOS Keychain under service `agent-rc-play-upload`, account
+`com.yonifra.agentrc`; it is not in Git or logs. Back up both securely.
+The upload certificate's SHA-256 is
+`7e84955f7ece0ff18c291325031a889a0f618e6fcf6606fec894c4665f029914`.
+The dedicated Google project is `agent-rc-play-726718`, with billing disabled.
+The current GitHub plan does not support required reviewers on this private
+repository; manual dispatch, the `main` deployment-branch rule, and the
+repository/workflow-specific OIDC condition are enforced instead.
+
 The environment needs these secrets:
 
 - `ANDROID_UPLOAD_KEYSTORE_BASE64`: base64 of the private upload keystore.
