@@ -66,6 +66,55 @@ not an app-store release. Physical iPhone installation requires Apple signing
 and provisioning; a simulator artifact is not a substitute. The workflow does
 not create accounts, upload to stores, or accept release agreements.
 
+### Internal tester installation
+
+Internal testers use the [Google Play invitation](https://play.google.com/apps/internaltest/4701523665871815063).
+Open it with a Google account on a selected tester list, accept the invitation,
+then follow the Play installation link. Internal testing is not a public search
+listing; production remains inactive. Existing selected tester lists are managed
+in Play Console, not added automatically by the publishing workflow.
+
+Version 701 includes the original app icon. The English store listing, feature
+graphic and four screenshots are saved, but Google currently blocks submission
+for review until the owner completes the remaining dashboard setup (privacy
+policy, app-content declarations, category and contact details). Until setup and
+review are complete, Play shows `com.yonifra.agentrc (unreviewed)`. This does not
+prevent the active internal release from being installed.
+
+Play App Signing uses a different certificate from downloaded upload-key-signed
+APKs. If Android reports a signature conflict after sideloading, switching to
+the Play version requires uninstalling that sideloaded copy first; this removes
+local pairings and drafts, so pair the computer again afterward.
+
+### Store assets
+
+Store copy and artwork live in `store/google-play`; native icons live in
+`apps/mobile/assets`. The original vector artwork is reproducible on macOS:
+`xcrun swift scripts/generate-branding.swift`.
+
+Store screenshots use the **real Android release app**, not rendered mockups.
+Only the harness adapter supplies synthetic, explicitly labeled example content;
+pairing, encryption, session state, drafts and permission responses remain real.
+With a fresh disposable emulator and the release APK already installed, run:
+
+```sh
+mkdir -p .playwright-mcp
+# Terminal 1: short-lived, private invitation; stop with Ctrl+C after capture.
+npm exec -- tsx scripts/store-screenshot-host.ts --output .playwright-mcp/store-pairing.json
+# Terminal 2: use the dedicated emulator and its ADB server.
+python3 scripts/store-screenshots.py --adb-port 5038 --serial emulator-5580 \
+  --pairing .playwright-mcp/store-pairing.json --output store/google-play/screenshots
+```
+
+The capture script changes only the selected emulator's resolution/density to
+1080x1920, forwards the local fixture port, and exercises native controls through
+their accessibility labels. No AI provider calls or real code edits occur.
+Invitations expire after five minutes; restart the fixture if pairing expires.
+Never capture private conversations for store assets.
+
+The original icon and feature graphic are labeled as AI-assisted artwork in
+Play Console. Screenshots are unmodified native captures, not AI-rendered UI.
+
 ### Google Play release builds
 
 The Android package is **`com.yonifra.agentrc`**. The iOS bundle identifier is

@@ -50,6 +50,12 @@ test("Android release identity, explicit versioning and idempotent signing confi
   assert.throws(() => verifyCertificateOutput(`Signer #1 certificate SHA-256 digest: ${digest}\nSigner #2 certificate SHA-256 digest: ${"b".repeat(64)}`, digest));
 });
 
+// AC: Local emulator pairing works without permitting cleartext hosted relays or weakening TLS.
+// Behavior: Apply Expo native mods -> generated manifest and network policy enforce local-only exceptions.
+// @category: integration
+// @dependency: Expo config plugins
+// @complexity: low
+// ROI: 8
 test("Android network policy permits only the core's explicit local development hosts", async () => {
   const plugin = require(fileURLToPath(new URL("../../../apps/mobile/plugins/with-local-relay.cjs", import.meta.url)));
   const mods = plugin({ name: "Test", slug: "test" }).mods.android;
@@ -72,6 +78,12 @@ test("Android network policy permits only the core's explicit local development 
   } finally { await rm(directory, { recursive: true }); }
 });
 
+// AC: Supply valid original app icons and a Play feature graphic.
+// Behavior: Read the delivered PNGs -> native and store assets meet dimensions and transparency rules.
+// @category: core-functionality
+// @dependency: none
+// @complexity: low
+// ROI: 7
 test("native and Play branding have the required PNG dimensions and opacity", async () => {
   for (const [file, width, height, colorType] of [
     ["apps/mobile/assets/icon.png", 1024, 1024, 2],

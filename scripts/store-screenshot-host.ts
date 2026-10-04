@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { writeFile, unlink } from "node:fs/promises";
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { Controller } from "../packages/host/src/controller";
+import { HostBridge } from "../packages/host/src/bridge";
+import { newProfile } from "../packages/host/src/profile";
+import { createRelay } from "../packages/relay/src/server";
+
+// Only the harness boundary is synthetic; the native app, controller and encrypted channel are real.
+const { values } = parseArgs({ options: { output: { type: "string" } } });
+if (!values.output) throw new Error("Pass --output /private/path/pairing.json; the invitation expires in five minutes");
+const output = resolve(values.output);
+const relay = createRelay();
+relay.server.listen(0, "127.0.0.1");
+await once(relay.server, "listening");
+const address = relay.server.address();
+assert.ok(address && typeof address === "object");
+const profile = newProfile("Example Mac", `ws://127.0.0.1:${address.port}`);
+const controller = new Controller(profile.pairing.hostName, async (name, _cwd, events) => ({
+  version: "synthetic-store-fixture",
+  capabilities: {
+    send: true, interrupt: false, permissions: true, questions: false,
+    note: "Example session - synthetic content.",
+  },
+  async send() {
+    if (name === "codex") {
+      const answer = await events.request({
+        kind: "permission", title: "Allow an edit to the example README?",
+        choices: [
+          { id: "allow", label: "Allow once", kind: "allow_once" },
+          { id: "deny", label: "Deny", kind: "reject_once" },
+        ],
+        fields: [],
+      });
+      events.assistant(answer.choiceId === "allow"
+        ? "Example approval received. No files were changed by this screenshot fixture."
+        : "Example edit declined. No files were changed.", randomUUID());
+    } else {
+      events.assistant("The example settings screen is ready for review. Reconnect now preserves the unsent draft, and the connection status is easier to find.", randomUUID());
+    }
+  },
+  async interrupt() { throw new Error("This screenshot fixture does not implement interruption"); },
+  stop() {},
+}));
+const bridge = new HostBridge(profile, controller, async () => {});
+let wroteInvitation = false;
+try {
+  const sessionId = await controller.add("copilot", process.cwd(), "Review example app");
+  const ack = await controller.execute({
+    id: randomUUID(), bootId: controller.bootId, expiresAt: Date.now() + 30_000,
+    action: { action: "send", sessionId, text: "Summarize the example changes before I review them." },
+  });
+  assert.equal(ack.status, "applied", ack.message);
+  await controller.add("codex", process.cwd(), "Example documentation");
+  bridge.start();
+  await writeFile(output, JSON.stringify({ port: address.port, pairing: profile.pairing }), { mode: 0o600, flag: "wx" });
+  wroteInvitation = true;
+  console.log(`Screenshot fixture ready; invitation saved to ${output}. No provider calls or real file edits.`);
+  await new Promise<void>((done) => {
+    process.once("SIGINT", done);
+    process.once("SIGTERM", done);
+  });
+} finally {
+  bridge.stop();
+  controller.stop();
+  await relay.close();
+  if (wroteInvitation) await unlink(output);
+}

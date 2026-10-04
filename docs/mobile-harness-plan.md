@@ -245,7 +245,26 @@ blocked as recorded above.
 The Android and iOS JavaScript/Hermes bundles and native project generation
 pass. CI builds standalone preview artifacts separately; this does not by
 itself certify a physical device, configure push credentials, provision a
-hosted relay, or authorize a public/store release.
+hosted relay, or authorize a public production release.
+
+The separately authorized Google Play internal test is now active for
+`com.yonifra.agentrc`, version 701, with the original app icon. Signed build
+[37200623072](https://github.com/yonifra/agent-rc/actions/runs/37200623072)
+and same-source CI
+[37200621821](https://github.com/yonifra/agent-rc/actions/runs/37200621821)
+passed. The release APK also completed native Android pairing, conversation,
+editable-draft and permission-response flows over the real encrypted
+relay/controller path; only the harness supplied synthetic screenshot content.
+That native exercise found and fixed Android's missing local-relay exception
+without permitting cleartext hosted relays or changing TLS trust.
+
+Four genuine screenshots and original Play artwork are saved with the English
+listing. Submission is blocked on the owner's remaining app setup and policy
+declarations; Google still displays a temporary unreviewed listing. The existing
+internal tester lists were preserved, production is inactive, and the
+[tester invitation](https://play.google.com/apps/internaltest/4701523665871815063)
+is available. This is not certification of hosted infrastructure, push delivery,
+all four upstream providers, physical-device coverage, or public-release readiness.
 
 Additional probe references:
 [ACP initialization](https://agentclientprotocol.com/protocol/initialization),
