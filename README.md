@@ -341,6 +341,15 @@ are outside relay encryption's protection.
 
 ## Dictation and notifications
 
+The conversation uses a fixed composer above the keyboard. Streaming follows
+the latest output with coalesced animated scrolling; scrolling up pauses it
+until you scroll back to the bottom or tap the down-arrow. User messages have
+green borders/backgrounds and `$ YOU` labels; agent output has blue borders
+and `> AGENT` labels. Markdown remains selectable and terminal-styled.
+Project groups and the session switcher keep navigation stable as job statuses
+change. Icon controls retain descriptive accessibility labels; permission and
+question choices keep their explanatory text beside the action icon.
+
 Dictation inserts an editable draft and never sends it. On-device processing
 is required by default; if unsupported, it fails without silently using a
 cloud service. **Speech** options allow explicit consent to the device's speech
@@ -348,19 +357,38 @@ provider for that conversation. Audio is not recorded to a file or sent to the
 relay. Language selection remains available because device/language support
 varies.
 
+Foreground completion/input alerts use authoritative session transitions and
+command acknowledgements, with deduplication across reconnects and notification
+sources. Native notification permission is requested on first connection.
+Foreground alerts provide haptic feedback; Android's new `agent-activity-v2`
+channel enables sound and vibration for background delivery. Device settings,
+Do Not Disturb and hardware capabilities still control actual feedback.
+
 Background notifications require configuration owned by the operator:
 
 1. Configure an Expo project and APNs/FCM credentials.
-2. Set `EXPO_PUBLIC_EAS_PROJECT_ID` when building the mobile app.
-3. Enable Expo enhanced push security and provide the relay's
-   `EXPO_ACCESS_TOKEN` through the hosting platform's secret store.
-4. Enable background alerts in the app and grant the native permission.
+2. Include the Android Firebase `google-services.json` in the native build.
+   The Play workflow restores `ANDROID_GOOGLE_SERVICES_JSON` from its protected
+   environment and deletes the runner copy afterward.
+3. If Expo enhanced push security is enabled, provide the relay's
+   `EXPO_ACCESS_TOKEN` through the hosting platform's secret store. Otherwise,
+   the standard Expo push API uses the device's opaque push token.
+4. In **Computer settings**, enable background alerts and grant native permission.
+   Restart an older companion/relay with the updated `npm run wireless` command.
 
-Without this configuration, notifications remain unavailable with an explicit
-message; conversation controls still work. Push payloads contain only a generic
-alert and an opaque room identifier. They are best effort, rate-limited per
-category, and never authorize an approval. The app reconciles host state on
-every notification open.
+The relay CLI and wireless launcher now share the same push sender. Set
+`DISABLE_PUSH=1` to disable remote delivery. Payloads contain only a generic
+alert, an opaque room identifier and event category. They are best effort,
+rate-limited per category, and never authorize an approval. Foreground alerts
+remain usable when remote push is unavailable.
+
+For this installation, Expo project `dd1e6ab4-3cdc-4820-ada5-01c628da75aa`
+and Firebase Android app `1:541117046048:android:b11a8278364c5608cc8b45`
+are configured; Firebase uses the existing `agent-rc-play-726718` project with
+billing disabled. **The owner must still connect that project's FCM V1 server
+credential in Expo before background push can be verified.** No server key is
+committed to this repository or embedded in the app. Client configuration is
+stored privately at `~/.agent-rc/notifications/google-services.json`.
 
 ## Host the relay
 

@@ -52,7 +52,7 @@ export function useDrafts(roomId?: string, sessionId?: string) {
       if (!command) throw new Error("No unconfirmed instruction");
       client.retry(command[0]);
     },
-    acknowledge(source: string, ack: Ack): void {
+    acknowledge(source: string, ack: Ack): string | undefined {
       const sent = pending.current.get(ack.commandId);
       if (!sent || sent.roomId !== source) return;
       if (ack.status === "accepted") return;
@@ -66,6 +66,7 @@ export function useDrafts(roomId?: string, sessionId?: string) {
         setError(ack.message);
       }
       changed();
+      return sent.sessionId;
     },
   };
 }

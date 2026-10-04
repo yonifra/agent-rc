@@ -147,6 +147,7 @@ export class PhoneClient {
       });
     } else if (frame.type === "error") {
       this.update({ error: frame.message });
+      if (["PUSH_FAILED", "PUSH_UNAVAILABLE"].includes(frame.code)) this.update({ notifications: false });
       if (["HOST_OFFLINE", "PEER_OFFLINE"].includes(frame.code)) this.socket?.close();
     } else if (frame.type === "peer") {
       if (frame.role === "host") this.socket?.close();

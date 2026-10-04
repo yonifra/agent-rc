@@ -8,7 +8,7 @@ type Room = {
   host?: WebSocket; phone?: WebSocket;
   pushToken?: string; lastSeen: number; lastPush: Partial<Record<"input" | "complete" | "failure", number>>;
 };
-export type Push = (token: string, roomId: string, kind: "input" | "complete" | "failure") => Promise<void>;
+export type Push = (token: string, roomId: string, kind: "input" | "complete" | "failure", signal: AbortSignal) => Promise<void>;
 const send = (socket: WebSocket | undefined, value: unknown) => {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value));
 };
@@ -16,6 +16,7 @@ const matches = (left: string, right: string) =>
   timingSafeEqual(Buffer.from(left, "hex"), Buffer.from(right, "hex"));
 
 export function createRelay(options: { maxRooms?: number; push?: Push } = {}) {
+  const lifecycle = new AbortController();
   const rooms = new Map<string, Room>();
   const counts = new Map<string, number>();
   const registrations = new Map<string, { since: number; count: number }>();
@@ -131,8 +132,10 @@ export function createRelay(options: { maxRooms?: number; push?: Push } = {}) {
         if (role !== "host") { fail("FORBIDDEN", "Only the host can notify"); return; }
         if (room.pushToken && options.push && Date.now() - (room.lastPush[frame.kind] ?? 0) >= 5000) {
           room.lastPush[frame.kind] = Date.now();
-          options.push(room.pushToken, roomId, frame.kind).catch(() => {
-            console.error("Push provider rejected delivery");
+          options.push(room.pushToken, roomId, frame.kind, lifecycle.signal).catch((error: unknown) => {
+            if (lifecycle.signal.aborted) return;
+            console.error(error instanceof Error ? error.message : "Push provider rejected delivery");
+            send(room.host, { type: "error", code: "PUSH_FAILED", message: "Notification delivery failed; check the relay's Expo/FCM credentials" });
             send(room.phone, { type: "error", code: "PUSH_FAILED", message: "Notification delivery failed" });
           });
         }
@@ -159,6 +162,7 @@ export function createRelay(options: { maxRooms?: number; push?: Push } = {}) {
   return {
     server,
     close: async () => {
+      lifecycle.abort();
       clearInterval(heartbeat);
       for (const socket of sockets.clients) socket.terminate();
       await new Promise<void>((resolve, reject) => sockets.close((error) => error ? reject(error) : resolve()));

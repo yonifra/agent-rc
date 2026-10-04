@@ -1,53 +1,70 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Platform, ScrollView, StatusBar, Text, View } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { Alert, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StatusBar, Text, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { z } from "zod";
-import { type Action, tokenSchema } from "@agent-rc/core";
+import { type Action, activityText, tokenSchema } from "@agent-rc/core";
 import { useHosts } from "./src/useHosts";
 import { useDrafts } from "./src/useDrafts";
-import { PairScreen, SessionScreen } from "./src/screens";
-import { Button, colors, styles } from "./src/ui";
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
-});
+import { useAlerts } from "./src/useAlerts";
+import { PairScreen } from "./src/screens";
+import { SessionScreen } from "./src/SessionScreen";
+import { HostBrowser, SessionSwitcher } from "./src/SessionBrowser";
+import { ActionRow, colors, IconButton, styles } from "./src/ui";
 
 function Application() {
+  const insets = useSafeAreaInsets();
   const [roomId, setRoom] = useState<string>();
   const [sessionId, setSession] = useState<string>();
   const [pairing, setPairing] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [switcher, setSwitcher] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [dismissed, setDismissed] = useState<string>();
   const [pushBusy, setPushBusy] = useState(false);
   const operations = useRef(new Map<string, string>());
+  const asked = useRef(false);
   const drafts = useDrafts(roomId, sessionId);
+  const alerts = useAlerts(setMessage);
   const remote = useHosts((source, ack) => {
-    drafts.acknowledge(source, ack);
+    const settled = drafts.acknowledge(source, ack);
+    if (settled) {
+      if (ack.status === "applied") alerts.completed(source, settled);
+      else alerts.rejected(source, settled);
+    }
     if (operations.current.get(ack.commandId) === source) {
       operations.current.delete(ack.commandId);
-      setMessage(`${ack.status}: ${ack.message}`);
+      if (ack.status === "rejected") setMessage(ack.message);
     }
-  });
+  }, alerts.observe);
   const host = roomId ? remote.hosts[roomId] : undefined;
   const client = roomId ? remote.client(roomId) : undefined;
   const online = host?.state.status === "online";
   const summary = host?.state.snapshot?.sessions.find((value) => value.id === sessionId);
   const selected = host?.state.snapshot?.selected;
   const known = !roomId || Boolean(host);
-  function openHost(id: string) { setRoom(id); setSession(undefined); setMessage(undefined); }
+  function openHost(id: string) { Keyboard.dismiss(); setRoom(id); setSession(undefined); setMessage(undefined); setSettings(false); }
+  function openSession(room: string, session: string) {
+    Keyboard.dismiss(); setRoom(room); setSession(session); setMessage(undefined); setSettings(false); setPairing(false);
+  }
   useEffect(() => {
     const open = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
-      const id = tokenSchema.safeParse(response.notification.request.content.data?.roomId);
-      if (id.success) openHost(id.data);
+      const data = response.notification.request.content.data;
+      const room = tokenSchema.safeParse(data?.roomId);
+      const session = z.string().uuid().safeParse(data?.sessionId);
+      if (room.success) {
+        if (session.success) openSession(room.data, session.data); else openHost(room.data);
+        Notifications.clearLastNotificationResponseAsync().catch((failure: Error) => setMessage(failure.message));
+      }
     };
     const listener = Notifications.addNotificationResponseReceivedListener(open);
-    Notifications.getLastNotificationResponseAsync().then(open)
-      .catch((failure: Error) => setMessage(`Could not open notification: ${failure.message}`));
+    Notifications.getLastNotificationResponseAsync().then(open).catch((failure: Error) => setMessage(failure.message));
     return () => listener.remove();
   }, []);
   useEffect(() => {
-    if (!remote.loading && !known) { setRoom(undefined); setSession(undefined); setMessage("That host is no longer paired with this phone."); }
+    if (!remote.loading && !known) { setRoom(undefined); setSession(undefined); setMessage("That computer is no longer paired."); }
   }, [known, remote.loading]);
   useEffect(() => {
     if (online && client) {
@@ -55,98 +72,116 @@ function Application() {
       catch (failure) { setMessage(failure instanceof Error ? failure.message : "Could not reconcile session state"); }
     }
   }, [roomId, sessionId, online]);
+  useEffect(() => {
+    if (!asked.current && Object.values(remote.hosts).some((value) => value.state.status === "online")) {
+      asked.current = true;
+      alerts.enable().catch((failure: Error) => setMessage(failure.message));
+    }
+  }, [remote.hosts]);
+  async function enablePush(id: string) {
+    const projectId = z.string().uuid().parse(Constants.expoConfig?.extra?.eas?.projectId);
+    const result = await Notifications.getExpoPushTokenAsync({ projectId });
+    await remote.push(id, result.data);
+  }
+  async function togglePush() {
+    if (!roomId || !host) return;
+    setPushBusy(true);
+    try {
+      if (host.phone.pushToken) await remote.push(roomId);
+      else { await alerts.enable(); await enablePush(roomId); }
+    } finally { setPushBusy(false); }
+  }
   function submit(action: Action) {
     try {
-      if (!client || !roomId) throw new Error("Select a connected host");
+      if (!client || !roomId) throw new Error("Select a connected computer");
       operations.current.set(client.command(action), roomId);
     } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Control failed"); }
   }
-  async function togglePush() {
-    if (!host || !roomId || !client) return;
-    setPushBusy(true);
-    try {
-      if (host.state.notifications) await remote.push(roomId);
-      else {
-        const projectId = z.string().uuid().safeParse(process.env.EXPO_PUBLIC_EAS_PROJECT_ID);
-        if (!projectId.success) throw new Error("Build with EXPO_PUBLIC_EAS_PROJECT_ID and configure APNs/FCM credentials before enabling push notifications.");
-        if (Platform.OS === "android") await Notifications.setNotificationChannelAsync("agent-activity", {
-          name: "Agent activity", importance: Notifications.AndroidImportance.DEFAULT,
-        });
-        const permission = await Notifications.requestPermissionsAsync();
-        if (!permission.granted) throw new Error("Notification permission was denied");
-        const result = await Notifications.getExpoPushTokenAsync({ projectId: projectId.data });
-        await remote.push(roomId, result.data);
-      }
-    } finally { setPushBusy(false); }
+  async function send() {
+    if (!client || !roomId || !sessionId) return;
+    alerts.sent(roomId, sessionId);
+    try { await drafts.send(client); }
+    catch (failure) { alerts.rejected(roomId, sessionId); setMessage(failure instanceof Error ? failure.message : "Instruction could not be sent"); }
   }
   function forget() {
     if (!roomId) return;
     const id = roomId;
-    Alert.alert("Forget this host?", "This removes the saved pairing from this phone. It does not revoke a lost phone on the computer; reset pairing on the host for that.",
+    Alert.alert("Forget this computer?", "This removes its saved pairing from this phone. To revoke a lost phone, reset pairing on the computer.",
       [{ text: "Cancel", style: "cancel" }, { text: "Forget", style: "destructive", onPress: () => {
-        remote.forget(id).then(() => { setRoom(undefined); setSession(undefined); })
-          .catch((failure: Error) => setMessage(`Could not remove the saved identity: ${failure.message}`));
+        remote.forget(id).then(() => { setRoom(undefined); setSession(undefined); setSettings(false); })
+          .catch((failure: Error) => setMessage(failure.message));
       } }]);
   }
-  const banner = remote.error || drafts.error || message || host?.state.error || host?.state.snapshot?.notice;
-  return <SafeAreaView style={styles.screen}>
-    <StatusBar barStyle="light-content" />
-    <View style={[styles.content, styles.between, { paddingVertical: 12 }]}>
-      <View style={{ flex: 1 }}>
-        <Text accessibilityRole="header" style={styles.title}>{host ? host.phone.pairing.hostName : "Agent RC"}</Text>
-        <Text style={styles.muted}>{host ? `${host.state.status} / ${online ? "encrypted and verified" : "controls disabled"}` : "Your computers. Your coding sessions."}</Text>
-      </View>
-      {roomId ? <Button title={sessionId ? "Sessions" : "Hosts"} onPress={() => { if (sessionId) setSession(undefined); else setRoom(undefined); }} />
-        : <Button title="Pair host" onPress={() => setPairing(true)} />}
-    </View>
-    {banner && <View style={[styles.content, { paddingVertical: 8 }]}>
-      <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{banner}</Text>
-      {(remote.error || drafts.error || message) && <Button title="Dismiss message" onPress={() => { remote.setError(undefined); drafts.setError(undefined); setMessage(undefined); }} />}
-    </View>}
-    {pairing ? <PairScreen close={() => setPairing(false)} add={async (code) => {
-      const id = await remote.add(code); setPairing(false); openHost(id);
-    }} /> : summary && roomId && client ? <SessionScreen key={`${roomId}.${summary.id}`}
-      summary={summary} session={selected?.id === summary.id ? selected : null} online={Boolean(online)}
-      draft={drafts.text} ready={drafts.ready} pending={drafts.pending} now={client.now()} change={drafts.edit}
-      send={() => drafts.send(client).catch((failure: Error) => setMessage(failure.message))}
-      check={() => { try { drafts.check(client); } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Delivery check failed"); } }}
-      submit={submit} error={setMessage} /> : <ScrollView contentContainerStyle={styles.content}>
-      {remote.loading && <Text style={styles.text}>Loading identities from secure storage...</Text>}
-      {!remote.loading && !Object.keys(remote.hosts).length && <View style={styles.card}>
-        <Text style={styles.heading}>No computers paired</Text>
-        <Text style={styles.text}>Install and start the companion on your Mac, then pair it here. Only sessions you explicitly connect are controllable.</Text>
-        <Button title="Pair your first host" onPress={() => setPairing(true)} />
-      </View>}
-      {!host ? Object.entries(remote.hosts).map(([id, entry]) => <View key={id} style={styles.card}>
-        <Text style={styles.heading}>{entry.phone.pairing.hostName}</Text>
-        <Text style={styles.muted}>{entry.phone.revoked ? "revoked" : entry.state.status} / {entry.state.snapshot?.sessions.length ?? 0} sessions</Text>
-        {entry.state.error && <Text style={styles.error}>{entry.state.error}</Text>}
-        <Button title={`Open ${entry.phone.pairing.hostName}`} onPress={() => openHost(id)} />
-      </View>) : <>
-        {!online && <Text style={styles.muted}>Cached state is not authoritative. Controls stay disabled until the host reconnects.</Text>}
-        {sessionId && !summary && <Text style={styles.error}>This session is no longer available. Select a current session below.</Text>}
-        {(host.state.snapshot?.sessions ?? []).map((session) => <View key={session.id} style={styles.card}>
-          <Text style={styles.heading}>{session.name}</Text>
-          <Text style={styles.muted}>{session.harness} / {session.status}</Text>
-          {session.detail && <Text style={session.status === "error" ? styles.error : styles.muted}>{session.detail}</Text>}
-          <Button title={`Open ${session.name}`} onPress={() => setSession(session.id)} />
-        </View>)}
-        {online && !host.state.snapshot?.sessions.length && <Text style={styles.muted}>No explicitly connected sessions. Start one from the companion.</Text>}
-        <View style={styles.card}>
-          <Text style={styles.heading}>Host controls</Text>
-          <Button title="Reconnect" disabled={host.phone.revoked} onPress={() => { client?.stop(); client?.start(); }} />
-          <Button title={host.state.notifications ? "Disable background alerts" : "Enable background alerts"}
-            disabled={!online || pushBusy} onPress={() => togglePush().catch((failure: Error) => setMessage(failure.message))} />
-          <Text style={styles.muted}>Alerts contain no conversation or approval details. Opening one always reconciles with the host.</Text>
-          <Button title="Revoke this phone on the host" destructive disabled={!online}
-            onPress={() => Alert.alert("Revoke access?", "This phone will lose access until you pair again from the computer.",
-              [{ text: "Cancel", style: "cancel" }, { text: "Revoke", style: "destructive", onPress: () => submit({ action: "revoke" }) }])} />
-          <Button title="Forget saved pairing" destructive onPress={forget} />
+  const candidate = remote.error || drafts.error || message || host?.state.error || host?.state.snapshot?.notice;
+  const banner = candidate === dismissed ? undefined : candidate;
+  useEffect(() => { if (!candidate) setDismissed(undefined); }, [candidate]);
+  return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+    <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
+      <StatusBar barStyle="light-content" />
+      <View style={styles.header}>
+        {roomId && !pairing && <IconButton title={sessionId ? "Back to projects" : "Back to computers"} icon="back" onPress={() => {
+          Keyboard.dismiss(); if (sessionId) setSession(undefined); else setRoom(undefined);
+        }} />}
+        <View style={styles.grow}>
+          <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>{summary?.name ?? host?.phone.pairing.hostName ?? "Agent RC"}</Text>
+          <Text numberOfLines={1} style={styles.small}>{summary ? `${host?.phone.pairing.hostName} / ${summary.harness}` :
+            host ? (online ? "Encrypted and verified / projects" : "Offline / controls disabled") : "YOUR COMPUTERS / CODING SESSIONS"}</Text>
         </View>
-      </>}
-    </ScrollView>}
-  </SafeAreaView>;
+        {host && <IconButton title={summary ? "Switch session" : "Computer settings"} icon={summary ? "sessions" : "settings"}
+          onPress={() => { Keyboard.dismiss(); if (summary) setSwitcher(true); else setSettings(true); }} />}
+        {!host && <IconButton title="Pair host" icon="qr" onPress={() => setPairing(true)} />}
+      </View>
+      {banner && <View style={[styles.banner, styles.between, { top: insets.top + 64 }]}>
+        <Text accessibilityRole="alert" accessibilityLabel={banner} numberOfLines={2} style={[styles.error, styles.grow]}>{banner}</Text>
+        <IconButton title="Dismiss message" icon="close" onPress={() => {
+          remote.setError(undefined); drafts.setError(undefined); setMessage(undefined);
+          setDismissed(banner);
+        }} />
+      </View>}
+      {alerts.notice && !banner && <View style={[styles.banner, styles.between, { top: insets.top + 64 }]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.muted, styles.grow]}>{activityText(alerts.notice.kind).body}</Text>
+        <IconButton title="Open alerted session" icon="terminal" onPress={() => {
+          if (alerts.notice) openSession(alerts.notice.roomId, alerts.notice.sessionId); alerts.dismiss();
+        }} />
+        <IconButton title="Dismiss activity notice" icon="close" onPress={alerts.dismiss} />
+      </View>}
+      {pairing ? <PairScreen close={() => setPairing(false)} add={async (code) => {
+        const id = await remote.add(code); setPairing(false); openHost(id);
+      }} /> : summary && roomId && client ? <SessionScreen key={`${roomId}.${summary.id}`}
+        summary={summary} session={selected?.id === summary.id ? selected : null} online={Boolean(online)}
+        draft={drafts.text} ready={drafts.ready} pending={drafts.pending} now={client.now()} change={drafts.edit}
+        send={send} check={() => { try { drafts.check(client); } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Delivery check failed"); } }}
+        submit={submit} error={setMessage} /> :
+        <HostBrowser hosts={remote.hosts} roomId={roomId} loading={remote.loading} openHost={openHost}
+          openSession={openSession} pair={() => setPairing(true)} />}
+      <SessionSwitcher visible={switcher} hosts={remote.hosts} roomId={roomId} sessionId={sessionId}
+        close={() => setSwitcher(false)} open={openSession} />
+      <Modal visible={settings && Boolean(host)} transparent animationType="slide" onRequestClose={() => setSettings(false)}>
+        <View style={styles.scrim}><View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]} accessibilityViewIsModal>
+          <View style={styles.between}><Text style={styles.heading}>Computer settings</Text>
+            <IconButton title="Close computer settings" icon="close" onPress={() => setSettings(false)} /></View>
+          <ScrollView contentContainerStyle={{ gap: 16 }}>
+            <Text style={styles.muted}>{host?.phone.pairing.hostName}</Text>
+            <ActionRow title="Reconnect" icon="refresh" disabled={host?.phone.revoked}
+              onPress={() => { client?.stop(); client?.start(); }} />
+            <ActionRow title="Notification permission" detail={alerts.permission ? "Allowed / sound and vibration use system settings" : "Disabled"}
+              icon="bell" onPress={() => {
+                (alerts.permission ? Linking.openSettings() : alerts.enable()).catch((failure: Error) => setMessage(failure.message));
+              }} />
+            <ActionRow title={host?.phone.pushToken ? "Disable background alerts" : "Enable background alerts"}
+              detail={host?.state.notifications ? "Registered with the relay" : "Needs Firebase/Expo credentials and a push-enabled relay"}
+              icon={host?.phone.pushToken ? "bellOff" : "bell"} disabled={!online || pushBusy}
+              onPress={() => togglePush().catch((failure: Error) => setMessage(failure.message))} />
+            <Text style={styles.small}>Notifications never include conversation text, repository names or approval details.</Text>
+            <ActionRow title="Revoke this phone on the host" icon="shield" destructive disabled={!online}
+              onPress={() => Alert.alert("Revoke access?", "This phone will lose access until you pair again from the computer.",
+                [{ text: "Cancel", style: "cancel" }, { text: "Revoke", style: "destructive", onPress: () => submit({ action: "revoke" }) }])} />
+            <ActionRow title="Forget saved pairing" icon="trash" destructive onPress={forget} />
+            {host?.state.error && <Text selectable style={styles.error}>{host.state.error}</Text>}
+          </ScrollView>
+        </View></View>
+      </Modal>
+    </SafeAreaView>
+  </KeyboardAvoidingView>;
 }
-export default function App() {
-  return <SafeAreaProvider><Application /></SafeAreaProvider>;
-}
+export default function App() { return <SafeAreaProvider><Application /></SafeAreaProvider>; }

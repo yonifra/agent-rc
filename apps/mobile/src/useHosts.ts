@@ -19,7 +19,7 @@ const nativeSocket: SocketFactory = (url, handlers) => {
   return { send: (data) => socket.send(data), close: () => socket.close() };
 };
 export type HostView = { phone: SavedPhone; state: PhoneState };
-export function useHosts(onAck: (roomId: string, ack: Ack) => void) {
+export function useHosts(onAck: (roomId: string, ack: Ack) => void, onState?: (roomId: string, state: PhoneState) => void) {
   const [hosts, setHosts] = useState<Record<string, HostView>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -28,11 +28,14 @@ export function useHosts(onAck: (roomId: string, ack: Ack) => void) {
   const mounted = useRef(true);
   const acknowledgements = useRef(onAck);
   acknowledgements.current = onAck;
+  const observer = useRef(onState);
+  observer.current = onState;
   function install(phone: SavedPhone): void {
     const roomId = phone.pairing.roomId;
     records.current.set(roomId, phone);
     const client = new PhoneClient(phone.pairing, phone.identity, secureRandom, nativeSocket, (state) => {
       if (!mounted.current) return;
+      observer.current?.(roomId, state);
       setHosts((current) => ({ ...current, [roomId]: { phone, state } }));
       if (state.status === "revoked" && !phone.revoked) {
         phone.revoked = true;

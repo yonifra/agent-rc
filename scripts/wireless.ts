@@ -12,6 +12,7 @@ import { WebSocket } from "ws";
 import { z } from "zod";
 import { harnessSchema } from "@agent-rc/core";
 import { createRelay } from "../packages/relay/src/server";
+import { expoPush } from "../packages/relay/src/push";
 
 const stopped = Symbol("stopped");
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -98,7 +99,7 @@ export async function runWireless(options: WirelessOptions): Promise<void> {
   const cancel = () => life.abort(stopped);
   options.signal.addEventListener("abort", cancel, { once: true });
   if (options.signal.aborted) cancel();
-  const relay = createRelay();
+  const relay = createRelay({ push: expoPush(options.env) });
   relay.server.on("error", (error) => life.abort(error));
   const children: ChildProcess[] = [];
   const errors: unknown[] = [];

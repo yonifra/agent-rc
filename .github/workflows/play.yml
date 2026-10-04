@@ -63,6 +63,23 @@ jobs:
               output.write(f"ANDROID_VERSION_CODE={code}\n")
               output.write(f"ANDROID_UPLOAD_STORE_FILE={file}\n")
           PY
+      - name: Restore Firebase client configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          data = json.loads(os.environ["GOOGLE_SERVICES_JSON"])
+          packages = [c["client_info"]["android_client_info"]["package_name"] for c in data["client"]]
+          if "com.yonifra.agentrc" not in packages:
+              raise SystemExit("Firebase client configuration does not match Agent RC")
+          file = pathlib.Path(os.environ["RUNNER_TEMP"]) / "agent-rc-google-services.json"
+          with file.open("x") as output:
+              os.chmod(file, 0o600)
+              json.dump(data, output)
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              output.write(f"GOOGLE_SERVICES_FILE={file}\n")
+          PY
       - run: npm exec --workspace @agent-rc/mobile -- expo prebuild --no-install --platform android
       - name: Build signed AAB and APK
         working-directory: apps/mobile/android
@@ -116,4 +133,4 @@ jobs:
         run: npx tsx scripts/play-upload.ts apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$ANDROID_VERSION_CODE"
       - name: Remove the temporary signing key
         if: always()
-        run: rm -f -- "$RUNNER_TEMP/agent-rc-upload.jks"
+        run: rm -f -- "$RUNNER_TEMP/agent-rc-upload.jks" "$RUNNER_TEMP/agent-rc-google-services.json"

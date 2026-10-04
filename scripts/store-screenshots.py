@@ -30,12 +30,22 @@ def tree():
     return ET.fromstring(adb("exec-out", "cat", "/sdcard/agent-rc-screenshot.xml"))
 
 
-def wait(label, timeout=30):
+def wait(label, timeout=30, clickable=False):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         root = tree()
+        if any("notifications" in node.get("text", "").lower() for node in root.iter("node")):
+            allow = next((node for node in root.iter("node")
+                          if node.get("resource-id", "").endswith(":id/permission_allow_button")), None)
+            if allow is not None:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", allow.attrib["bounds"]))
+                adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+                continue
         for node in root.iter("node"):
-            if label in (node.get("content-desc"), node.get("text")) and node.get("enabled") == "true":
+            matches = label in (node.get("content-desc"), node.get("text"))
+            if label.startswith("Open example-"):
+                matches = node.get("content-desc", "").startswith(label)
+            if matches and node.get("enabled") == "true" and (not clickable or node.get("clickable") == "true"):
                 return node
         time.sleep(0.2)
     visible = [node.get("text") for node in root.iter("node") if node.get("text")]
@@ -43,7 +53,7 @@ def wait(label, timeout=30):
 
 
 def tap(label):
-    node = wait(label)
+    node = wait(label, clickable=True)
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
 
@@ -81,13 +91,13 @@ try:
     enter("Paste pairing code", json.dumps(fixture["pairing"], separators=(",", ":")))
     tap("Inspect pasted code")
     tap("Pair this computer")
-    wait("online / encrypted and verified")
-    screenshot("01-connected-sessions.png", "Open Review example app")
-    tap("Open Review example app")
+    wait("Encrypted and verified / projects")
+    screenshot("01-connected-sessions.png", "Open example-app with copilot")
+    tap("Open example-app with copilot")
     enter("Instruction draft", "Add a short note explaining the reconnect behavior.")
     screenshot("02-conversation-and-draft.png", "Send")
-    tap("Sessions")
-    tap("Open Example documentation")
+    tap("Back to projects")
+    tap("Open example-app with codex")
     enter("Instruction draft", "Update the example README.")
     tap("Send")
     screenshot("03-review-permission.png", "Allow once")

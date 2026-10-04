@@ -14,9 +14,12 @@ import { createRelay } from "../src/server";
 // ROI: 9
 test("relay authenticates roles, forwards only opaque envelopes and revokes both connections", async () => {
   const pushes: unknown[] = [];
+  const signals: AbortSignal[] = [];
   let notified!: () => void;
   const notification = new Promise<void>((resolve) => { notified = resolve; });
-  const relay = createRelay({ push: async (...args) => { pushes.push(args); notified(); } });
+  const relay = createRelay({ push: async (token, room, kind, signal) => {
+    pushes.push([token, room, kind]); signals.push(signal); notified();
+  } });
   relay.server.listen(0, "127.0.0.1");
   await once(relay.server, "listening");
   const address = relay.server.address();
@@ -63,6 +66,7 @@ test("relay authenticates roles, forwards only opaque envelopes and revokes both
     host.send(JSON.stringify({ type: "notify", kind: "input" }));
     await notification;
     assert.deepEqual(pushes, [["ExpoPushToken[test-token]", roomId, "input"]]);
+    assert.equal(signals[0]?.aborted, false);
     const closed = once(phone, "close");
     host.send(JSON.stringify({ type: "revoke" }));
     await closed;
@@ -72,4 +76,5 @@ test("relay authenticates roles, forwards only opaque envelopes and revokes both
     for (const client of clients) client.terminate();
     await relay.close();
   }
+  assert.equal(signals[0]?.aborted, true, "closing the relay cancels provider requests");
 });

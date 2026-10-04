@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Alert, AppState, Keyboard, Modal, Platform, Switch, Text, TextInput, View } from "react-native";
 import { ExpoSpeechRecognitionModule as Speech, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { MAX_TEXT, type Action, type PendingRequest } from "@agent-rc/core";
-import { Button, colors, styles } from "./ui";
+import { ActionRow, IconButton, colors, styles } from "./ui";
 import { dictatedDraft, speechOptions } from "./speech";
 
 export function Dictation({ draft, change, recordingChanged, disabled, error, children }: {
@@ -51,17 +51,18 @@ export function Dictation({ draft, change, recordingChanged, disabled, error, ch
       [{ text: "Cancel", style: "cancel" }, { text: "Allow cloud speech", onPress: () => setCloud(true) }]);
   }
   return <View style={{ gap: 8 }}>
-    <View style={styles.row}>
-      <Button title={recording ? "Stop dictation" : "Dictate"} disabled={disabled}
+    <View style={styles.toolbar}>
+      <IconButton title={recording ? "Stop dictation" : "Dictate"} icon={recording ? "stop" : "microphone"}
+        selected={recording} destructive={recording} disabled={disabled}
         onPress={() => {
           if (recording) {
             try { Speech.stop(); } catch (failure) { setActive(false); error(failure instanceof Error ? failure.message : "Could not stop dictation"); }
           } else start().catch((failure: Error) => { setActive(false); error(failure.message); });
         }} />
-      <Button title="Speech" disabled={recording} onPress={() => { Keyboard.dismiss(); setOptionsOpen(true); }} />
+      <IconButton title="Speech options" icon="settings" disabled={recording} onPress={() => { Keyboard.dismiss(); setOptionsOpen(true); }} />
       {children}
     </View>
-    <Text style={styles.muted}>{recording ? "Recording - " : ""}{cloud ? "Cloud speech permitted" : "On-device only"} / {draft.length}/{MAX_TEXT} / draft only</Text>
+    <Text style={styles.small}>{recording ? "REC / " : ""}{cloud ? "Cloud speech permitted" : "On-device speech"} / {draft.length}/{MAX_TEXT}</Text>
     <Modal visible={optionsOpen} transparent animationType="fade" onRequestClose={() => setOptionsOpen(false)}>
       <View style={{ flex: 1, backgroundColor: "#000000aa", justifyContent: "center", padding: 16 }}>
         <View style={styles.card} accessibilityViewIsModal>
@@ -69,9 +70,9 @@ export function Dictation({ draft, change, recordingChanged, disabled, error, ch
           <Text style={styles.text}>Language code</Text>
           <TextInput accessibilityLabel="Dictation language code" value={language} onChangeText={setLanguage}
             autoCapitalize="none" autoCorrect={false} maxLength={24} style={styles.input} placeholderTextColor={colors.muted} />
-          <Button title={cloud ? "Use on-device only" : "Allow cloud speech"} onPress={chooseCloud} />
+          <ActionRow title={cloud ? "Use on-device only" : "Allow cloud speech"} icon={cloud ? "shield" : "globe"} onPress={chooseCloud} />
           <Text style={styles.muted}>Recording only edits an unsent draft. Audio is never sent through the relay.</Text>
-          <Button title="Done" onPress={() => setOptionsOpen(false)} />
+          <IconButton title="Close speech options" icon="check" onPress={() => setOptionsOpen(false)} />
         </View>
       </View>
     </Modal>
@@ -95,7 +96,8 @@ export function RequestCard({ request, sessionId, harness, enabled, now, submit 
     <Text selectable style={styles.text}>{request.title}</Text>
     {expired && <Text style={styles.error}>This request expired. Reconcile with the host.</Text>}
     {request.kind === "permission" ? request.choices.map((choice) =>
-      <Button key={choice.id} title={`${choice.label}${choice.kind === "allow_always" ? " (persistent)" : ""}`}
+      <ActionRow key={choice.id} title={`${choice.label}${choice.kind === "allow_always" ? " (persistent)" : ""}`}
+        icon={choice.kind.startsWith("allow") ? "check" : "close"} destructive={choice.kind === "allow_always"}
         disabled={!enabled || expired} onPress={() => choose(choice.id, choice.kind, choice.label)} />
     ) : <>
       <Text style={styles.muted}>Do not enter passwords, API keys, or payment credentials. Complete authentication on the host instead.</Text>
@@ -104,17 +106,18 @@ export function RequestCard({ request, sessionId, harness, enabled, now, submit 
         {field.kind === "boolean" ? <Switch accessibilityLabel={field.label} disabled={!enabled || expired}
           value={answers[field.name] === true} onValueChange={(value) => setAnswers((current) => ({ ...current, [field.name]: value }))} />
           : field.kind === "choice" ? field.options.map((option) =>
-            <Button key={option} title={`${answers[field.name] === option ? "Selected: " : ""}${option}`}
+            <ActionRow key={option} title={`${answers[field.name] === option ? "Selected: " : ""}${option}`}
+              icon={answers[field.name] === option ? "check" : "plus"} selected={answers[field.name] === option}
               disabled={!enabled || expired} onPress={() => setAnswers((current) => ({ ...current, [field.name]: option }))} />)
             : <TextInput accessibilityLabel={field.label} style={styles.input} multiline maxLength={MAX_TEXT}
               editable={enabled && !expired} value={String(answers[field.name] ?? "")}
               onChangeText={(value) => setAnswers((current) => ({ ...current, [field.name]: value }))} />}
       </View>)}
-      <Button title="Send answer" disabled={!enabled || expired || !canAnswer}
+      <ActionRow title="Send answer" icon="send" disabled={!enabled || expired || !canAnswer}
         onPress={() => submit({ action: "respond", sessionId, requestId: request.id,
           answers: Object.fromEntries(request.fields.map((field) =>
             [field.name, answers[field.name] ?? (field.kind === "boolean" ? false : "")])) })} />
-      {request.choices.map((choice) => <Button key={choice.id} title={choice.label} disabled={!enabled || expired}
+      {request.choices.map((choice) => <ActionRow key={choice.id} title={choice.label} icon="close" disabled={!enabled || expired}
         onPress={() => submit({ action: "respond", sessionId, requestId: request.id, choiceId: choice.id })} />)}
     </>}
   </View>;

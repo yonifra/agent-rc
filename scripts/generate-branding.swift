@@ -33,15 +33,17 @@ func rounded(_ context: CGContext, _ rect: CGRect, _ radius: CGFloat, _ fill: CG
     context.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
     context.fillPath()
 }
-func mark(_ context: CGContext) {
+func mark(_ context: CGContext, monochrome: Bool = false) {
+    let primary = monochrome ? color(0xffffff) : mint
+    let secondary = monochrome ? color(0xffffff) : ivory
     context.setLineWidth(32)
-    context.setStrokeColor(color(0x5f9c7a))
+    context.setStrokeColor(monochrome ? color(0xffffff) : color(0x5f9c7a))
     context.addPath(CGPath(roundedRect: CGRect(x: 210, y: 252, width: 604, height: 520),
                            cornerWidth: 92, cornerHeight: 92, transform: nil))
     context.strokePath()
-    stroke(context, [CGPoint(x: 306, y: 570), CGPoint(x: 438, y: 446), CGPoint(x: 306, y: 322)], 62, mint)
-    stroke(context, [CGPoint(x: 530, y: 322), CGPoint(x: 690, y: 322)], 62, ivory)
-    rounded(context, CGRect(x: 676, y: 650, width: 60, height: 60), 30, mint)
+    stroke(context, [CGPoint(x: 306, y: 570), CGPoint(x: 438, y: 446), CGPoint(x: 306, y: 322)], 62, primary)
+    stroke(context, [CGPoint(x: 530, y: 322), CGPoint(x: 690, y: 322)], 62, secondary)
+    rounded(context, CGRect(x: 676, y: 650, width: 60, height: 60), 30, primary)
 }
 func text(_ context: CGContext, _ value: String, _ x: CGFloat, _ y: CGFloat,
           _ size: CGFloat, _ face: String, _ ink: CGColor) {
@@ -84,6 +86,10 @@ try image(1024, 1024, native.appendingPathComponent("adaptive-foreground.png"), 
     context.translateBy(x: 82, y: 82)
     context.scaleBy(x: 0.84, y: 0.84)
     mark(context)
+}
+try image(96, 96, native.appendingPathComponent("notification-icon.png"), transparent: true) { context in
+    context.scaleBy(x: 96 / 1024, y: 96 / 1024)
+    mark(context, monochrome: true)
 }
 try image(1024, 500, store.appendingPathComponent("feature-graphic.png")) { context in
     context.setFillColor(color(0x173e2b))
