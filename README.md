@@ -12,6 +12,45 @@ release requirements.
 
 Use Node 24 LTS (24.3 or later), npm, and the harness CLI you want to connect.
 
+### One-command wireless testing on your Mac
+
+Once dependencies and `cloudflared` are installed (`npm ci` and
+`brew install cloudflared`), start everything in one terminal:
+
+```sh
+npm run wireless
+
+# Choose a different project or connect multiple explicitly managed sessions:
+npm run wireless -- --session copilot=/absolute/project --session codex=/another/project
+
+# Check public connectivity without starting a harness:
+npm run wireless -- --check
+```
+
+The launcher selects a supported Node from your PATH or standard Homebrew
+locations, starts an isolated relay on a free loopback port, opens a temporary
+public Cloudflare Quick Tunnel, verifies HTTPS **and** WSS, and starts the
+companion with the correct QR code. With no `--session`, it starts a **new
+Copilot session in this repository**; it does not attach to an existing CLI.
+Use `--name "My Mac"` to choose the host name.
+
+On your phone, select **Pair host**, scan the fresh QR within five minutes and
+open the newly paired host. Wi-Fi or cellular works; USB and shared Wi-Fi are
+not required. Keep this one terminal open and your Mac awake. **Ctrl+C stops
+only this launcher's services**, not any manually started relay or companion.
+If a child service exits, the launcher stops rather than silently creating a
+replacement coding session. You can stop the old manual terminals yourself
+once any work in them has finished.
+
+This quick-start mode deliberately uses `--ephemeral`: every launch has a new
+tunnel URL and requires pairing again, without changing saved Keychain profiles.
+Pairing and history are not saved across restarts. The generated URL is public,
+but the relay still requires pairing capabilities and routes end-to-end encrypted
+messages. This is a development/testing shortcut, not an always-on hosted service.
+It does not enable background push alerts.
+
+### Manual startup and native development
+
 ```sh
 npm ci
 npm run typecheck
