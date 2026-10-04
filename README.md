@@ -119,6 +119,8 @@ Upload mode replaces the existing **internal draft**, preserving non-draft
 releases. It does not roll out to testers or production. If another release is
 in review, the edit fails instead of cancelling that review. The API response's
 version and SHA-256 must match the uploaded bundle before the edit is committed.
+Draft status is the distribution gate; the publisher does not set the
+rejected-app-only `changesNotSentForReview` flag on routine commits.
 Initial app registration, terms, Play App Signing, and the first manual upload
 must be completed in Play Console before API publishing can work.
 

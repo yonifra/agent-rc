@@ -72,9 +72,10 @@ export async function uploadDraft(aab: string, expectedVersion: number, accessTo
     }
     await api(`${base}/${edit.id}/tracks/internal`, "PUT", draft);
     await api(`${base}/${edit.id}:validate`, "POST");
-    await api(`${base}/${edit.id}:commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW`, "POST");
+    // The draft track status prevents rollout; review deferral is only valid for rejected apps.
+    await api(`${base}/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, "POST");
     committed = true;
-    console.log(`Google Play saved ${PLAY_PACKAGE} version ${expectedVersion} as an internal draft (SHA-256 ${digest}). No production release or review submission was requested.`);
+    console.log(`Google Play saved ${PLAY_PACKAGE} version ${expectedVersion} as an internal draft (SHA-256 ${digest}). No tester or production rollout was requested.`);
   } finally {
     if (!committed) {
       try { await api(`${base}/${edit.id}`, "DELETE"); }

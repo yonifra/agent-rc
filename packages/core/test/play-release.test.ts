@@ -34,6 +34,9 @@ test("Play publishing preserves live releases and refuses a mismatched bundle be
         assert.ok(url.includes(`/applications/${PLAY_PACKAGE}/edits`));
         assert.equal(new Headers(options?.headers).get("Authorization"), "Bearer synthetic-token");
         calls.push({ url, method: options?.method, body: options?.body });
+        if (new URL(url).searchParams.has("changesNotSentForReview")) {
+          return Response.json({ error: { message: "Changes are sent for review automatically. The query parameter changesNotSentForReview must not be set." } }, { status: 400 });
+        }
         let result: unknown = {};
         if (url.endsWith("/edits")) result = { id: "test-edit" };
         else if (url.endsWith("/tracks/internal") && options?.method === "GET") result = track;
@@ -49,7 +52,7 @@ test("Play publishing preserves live releases and refuses a mismatched bundle be
         assert.ok(put);
         assert.ok(put.url.endsWith("/tracks/internal"));
         assert.deepEqual(JSON.parse(String(put.body)), updated);
-        assert.ok(calls.at(-1)?.url.endsWith(":commit?changesNotSentForReview=true&changesInReviewBehavior=ERROR_IF_IN_REVIEW"));
+        assert.ok(calls.at(-1)?.url.endsWith(":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"));
         assert.equal(calls.some((call) => call.method === "DELETE"), false);
       } else {
         await assert.rejects(uploadDraft(aab, 301, "synthetic-token", api), /different bundle/);
