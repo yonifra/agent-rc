@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import type { MarkedStyles } from "react-native-marked";
 
 export const colors = {
   background: "#101714", surface: "#19231e", border: "#35473d",
@@ -26,6 +27,11 @@ export const styles = StyleSheet.create({
   text: { color: colors.text, fontSize: 16, lineHeight: 24 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 21 },
+  terminal: { backgroundColor: "#0b100e", borderColor: colors.border, borderTopWidth: 1, borderBottomWidth: 1 },
+  terminalLine: { paddingVertical: 10, fontFamily: "monospace", fontSize: 15, lineHeight: 22 },
+  terminalMessage: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingVertical: 10 },
+  terminalPrompt: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  terminalPromptMark: { color: colors.accent, fontFamily: "monospace", fontSize: 16, lineHeight: 24, paddingTop: 12 },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 16, gap: 8 },
   input: { minHeight: 48, color: colors.text, backgroundColor: colors.background,
     borderColor: colors.border, borderWidth: 1, borderRadius: 6, padding: 12, fontSize: 16 },
@@ -35,3 +41,20 @@ export const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   pressed: { backgroundColor: "#2b3d31" },
 });
+
+export const markdownStyles: MarkedStyles = {
+  text: { color: colors.text, fontFamily: "monospace", fontSize: 15, lineHeight: 22 },
+  paragraph: { marginTop: 0, marginBottom: 8 },
+  h1: { color: colors.text, fontFamily: "monospace", fontSize: 22, fontWeight: "700", marginBottom: 8 },
+  h2: { color: colors.text, fontFamily: "monospace", fontSize: 19, fontWeight: "700", marginBottom: 8 },
+  h3: { color: colors.text, fontFamily: "monospace", fontSize: 17, fontWeight: "700", marginBottom: 8 },
+  link: { color: colors.accent, textDecorationLine: "underline" },
+  blockquote: { borderLeftColor: colors.border, borderLeftWidth: 3, paddingLeft: 8 },
+  codespan: { color: colors.warning, backgroundColor: colors.surface, fontFamily: "monospace" },
+  code: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, padding: 8 },
+  codeText: { color: colors.text, fontFamily: "monospace" },
+  hr: { backgroundColor: colors.border, height: 1 },
+  table: { borderColor: colors.border },
+  tableRow: { borderColor: colors.border },
+  tableCell: { borderColor: colors.border },
+};

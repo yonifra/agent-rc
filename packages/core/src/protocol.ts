@@ -75,6 +75,11 @@ export const requestSchema = z.strictObject({
 }).refine((request) => request.kind === "permission" ? request.choices.length > 0 : request.fields.length > 0,
   "A request must contain permission choices or question fields");
 export type PendingRequest = z.infer<typeof requestSchema>;
+export function autoApprovalChoice(request: PendingRequest): string | undefined {
+  if (request.kind !== "permission") return;
+  return request.choices.find((choice) => choice.kind === "allow_once")?.id ??
+    request.choices.find((choice) => choice.kind === "allow_always")?.id;
+}
 
 export const summarySchema = z.strictObject({
   id, name: label, harness: harnessSchema, version: z.string().max(200),

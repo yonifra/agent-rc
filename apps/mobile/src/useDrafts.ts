@@ -40,6 +40,11 @@ export function useDrafts(roomId?: string, sessionId?: string) {
         await saveDraft(roomId, sessionId, text);
         const id = client.command({ action: "send", sessionId, text });
         pending.current.set(id, { roomId, sessionId, key, text });
+        if (values.current[key] === text) {
+          values.current[key] = "";
+          saveDraft(roomId, sessionId, "").catch((failure: Error) =>
+            setError(`Instruction sent, but its saved draft could not be cleared: ${failure.message}`));
+        }
       } finally { sending.current.delete(key); changed(); }
     },
     check(client: PhoneClient): void {
@@ -52,11 +57,14 @@ export function useDrafts(roomId?: string, sessionId?: string) {
       if (!sent || sent.roomId !== source) return;
       if (ack.status === "accepted") return;
       pending.current.delete(ack.commandId);
-      if (ack.status === "applied" && values.current[sent.key] === sent.text) {
-        values.current[sent.key] = "";
-        saveDraft(sent.roomId, sent.sessionId, "").catch((failure: Error) =>
-          setError(`Instruction completed, but its saved draft could not be cleared: ${failure.message}. Review the conversation before resending.`));
-      } else if (ack.status === "rejected") setError(ack.message);
+      if (ack.status === "rejected") {
+        if (values.current[sent.key] === "") {
+          values.current[sent.key] = sent.text;
+          saveDraft(sent.roomId, sent.sessionId, sent.text).catch((failure: Error) =>
+            setError(`Instruction was rejected and could not be restored: ${failure.message}`));
+        }
+        setError(ack.message);
+      }
       changed();
     },
   };
