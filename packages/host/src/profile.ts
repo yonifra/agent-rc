@@ -11,6 +11,9 @@ export const profileSchema = z.strictObject({
   revoked: z.boolean(),
 });
 export type HostProfile = z.infer<typeof profileSchema>;
+export function decodeProfile(value: string | null | undefined): HostProfile | undefined {
+  return value == null ? undefined : profileSchema.parse(JSON.parse(value));
+}
 export function newProfile(hostName: string, relay: string): HostProfile {
   const own = identity(randomBytes);
   const pairing: Pairing = {
@@ -24,8 +27,7 @@ export function keychain(profileName: string) {
   const entry = new AsyncEntry("agent-rc", profileName);
   return {
     async load(): Promise<HostProfile | undefined> {
-      const value = await entry.getPassword();
-      return value === undefined ? undefined : profileSchema.parse(JSON.parse(value));
+      return decodeProfile(await entry.getPassword());
     },
     async save(profile: HostProfile): Promise<void> {
       await entry.setPassword(JSON.stringify(profileSchema.parse(profile)));
