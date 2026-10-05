@@ -13,7 +13,8 @@
     "host": "tsx packages/host/src/cli.ts",
     "wireless": "bash scripts/wireless.sh",
     "mobile": "npm start --workspace @agent-rc/mobile",
-    "smoke:live": "tsx scripts/smoke-live.ts --live"
+    "smoke:live": "tsx scripts/smoke-live.ts --live",
+    "smoke:relay": "tsx scripts/smoke-relay.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

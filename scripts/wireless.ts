@@ -28,7 +28,7 @@ export async function verifyRelay(url: string, signal: AbortSignal): Promise<voi
   if (!response.ok) throw new Error(`Relay health check returned HTTP ${response.status}`);
   z.object({ status: z.literal("ok") }).parse(await response.json());
   const address = new URL("/relay", url);
-  address.protocol = "wss:";
+  address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
   await new Promise<void>((resolve, reject) => {
     attempt.throwIfAborted();
     const socket = new WebSocket(address, { handshakeTimeout: 8000 });
