@@ -421,13 +421,91 @@ The current relay is **single-instance** with in-memory routing. It admits
 and bounded frames/queues. Idle rooms expire after 24 hours. A restart causes
 endpoint rejoin; it does not lose running host work. Push registration is
 renewed when the phone reconnects. Do not scale to multiple replicas without
-shared routing or sticky placement. Reverse-proxy source-address handling,
+shared message routing or room-based placement of **both** endpoints; ordinary
+per-client sticky sessions are insufficient. Reverse-proxy source-address handling,
 abuse controls, operating limits, and an independent security review remain
 public-release gates.
 
 No cloud subscription, paid deployment, or public endpoint is created by the
 source setup. Hosting credentials and store-signing credentials do not belong
 in this repository.
+
+### Render Free testing
+
+Render Free is the selected initial host. [`render.yaml`](render.yaml) defines
+one Docker web service in Frankfurt, with `/healthz`, a public TLS hostname and
+**manual deployments only**. It does not create a database, disk, paid worker,
+preview environment or paid compute instance. Account sign-in and scoped
+GitHub repository access are still needed before creating the service.
+
+1. Sign in to [Render](https://dashboard.render.com/), connect only
+   `yonifra/agent-rc`, and create a **Blueprint** from `main` and `render.yaml`.
+2. Review the proposed resources: just `agent-rc-relay-test`, **Free** compute,
+   one instance. Keep its generated `onrender.com` hostname; no domain purchase
+   or cloud credentials in the app are needed.
+3. Deploy a commit whose GitHub **Checks** succeeded. After the first deployment,
+   use **Manual Deploy -> Deploy a specific commit** for tested updates. Do not
+   configure a deploy hook or uptime service that repeatedly wakes it.
+4. Copy the actual assigned URL from Render and run the bounded check:
+
+   ```sh
+   npm run smoke:relay -- --relay wss://YOUR-SERVICE.onrender.com
+   ```
+
+   This allows up to three minutes for cold start and reconnection, checks HTTP
+   health and WebSocket upgrade, and sends **synthetic** messages through the
+   real encrypted phone/companion path. It verifies saved-identity transport
+   reconnect, command deduplication and revocation, then closes its clients.
+   It makes no AI-provider calls or Keychain writes. It does not certify a
+   physical phone, actual Render sleep/redeploy recovery, or background push.
+5. Start the real companion using a new, persistent profile:
+
+   ```sh
+   npm run host -- --profile render-test \
+     --relay wss://YOUR-SERVICE.onrender.com \
+     --session "copilot=$HOME/Documents/Projects/neon-byte-blog"
+   ```
+
+   Pair once with that profile's QR. Do **not** pass `--ephemeral` or run the
+   Cloudflare wireless launcher for this path. Retain the same profile and
+   hostname on later launches; an ordinary network reconnect requires no QR.
+   Moving from the previous temporary launcher needs one new enrollment.
+   The current companion still launches explicitly selected new sessions and
+   stops its managed work on exit; automatic discovery/login service are later
+   slices of the [persistent connectivity plan](docs/persistent-connectivity-plan.md).
+
+**Accepted Free limitations:** Render can sleep after 15 minutes without
+inbound HTTP/WebSocket traffic; waking usually takes about a minute. Its
+filesystem and this relay's in-memory routing/push registration are lost on
+sleep, restart or deployment. The host must rejoin before the phone can become
+authoritative; existing retry loops handle transient disconnects. Keep controls
+disabled while reconnecting and do not reset pairing to resolve a cold start.
+Push registration returns when the opted-in phone reconnects, not while it
+remains suspended. The existing FCM credential requirement still applies.
+
+Free compute is not an unlimited billing guarantee: 750 instance hours are
+shared across the workspace, with separate bandwidth/build limits. If a payment
+method is present, supplementary usage can be billable. Review usage/spending
+controls; do not enable paid overages or add a payment method as part of this
+test. Free Postgres expires after 30 days and Free Key Value is nonpersistent,
+so neither is provisioned as a misleading durable-state solution.
+
+Before upgrading, verify the synthetic check, a real phone/companion exchange,
+and recovery after actual sleep/redeploy without a new QR or duplicated work.
+Stop test clients after use and let the service sleep naturally; do not create
+keepalive jobs. Record observed wake latency rather than treating the plan's
+30-second warm-recovery target as a cold-start guarantee.
+
+The later upgrade changes the **existing service's compute plan**, not its
+hostname or device pairing, and keeps one instance. Change the Blueprint's
+`plan` at the same time so a sync cannot revert the selection. The owner should
+confirm the displayed price before enabling paid compute. Paid compute removes
+the idle-sleep restriction; it does **not** by itself persist relay metadata,
+solve multi-instance routing or certify production readiness.
+
+References: [Free limits](https://render.com/docs/free),
+[Blueprint specification](https://render.com/docs/blueprint-spec),
+[manual deployments](https://render.com/docs/deploys#manual-deploys).
 
 ## Checks
 

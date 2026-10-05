@@ -6,6 +6,14 @@ remaining discovery questions. A pre-release native app, encrypted relay, and
 companion are implemented. Public deployment, device certification, and release
 approval are separate from the working source implementation.
 
+The next proposed increment is documented in
+[Persistent connectivity and automatic session discovery](persistent-connectivity-plan.md)
+(2026-10-05): pair-once connectivity, a per-user background companion, and a unified
+inventory that distinguishes verified control from detected unintegrated sessions.
+The owner selected Render Free for the initial hosting test, accepting cold
+starts; paid compute follows successful verification. The remaining architecture
+is a plan, not an implemented change to the defaults below.
+
 Confirmed requirements are separate from recommendations and unresolved
 decisions. The repository was inspected on 2026-10-01 and contains no existing
 application code, project instructions, or documentation to preserve.
