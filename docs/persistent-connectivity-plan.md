@@ -129,8 +129,13 @@ Proposed CLI surface (not existing commands): `agentrc setup`, `agentrc status`,
 Setup selects the integrations and auto-sharing policy and shows a local QR.
 An expiring unused invitation can be reissued locally without rotating an
 already trusted host. Revocation/reset is explicit, never outage recovery.
-A native menu-bar frontend can wrap this service later; it is not required for
-the first usable slice.
+A native SwiftUI/menu-bar companion preview was added on 2026-10-06 to replace
+the long startup command with project selection and QR pairing. It bundles Node
+and uses a separate `desktop` profile, but still owns its managed subprocesses:
+quitting stops them, and reopening does not relaunch them. This is not yet the
+LaunchAgent, automatic discovery, or isolated-worker lifecycle described below.
+Developer ID/notarized distribution and interactive native acceptance remain
+separate gates; see [the native preview](../README.md#native-macos-companion-preview).
 
 Separate the agent's network lifecycle from session ownership:
 

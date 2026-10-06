@@ -31,7 +31,7 @@ properly packaged companion. A Play invitation alone is not a complete install.
 
 | Scenario | Current boundary |
 | --- | --- |
-| Independent users with their own Macs and Android phones | Supported by the design, with manual setup and compatible harness versions; broad multi-user reliability is not yet established. |
+| Independent users with their own Macs and Android phones | Native macOS companion preview or source CLI, with separately installed/authenticated harnesses; broad multi-user reliability is not yet established. |
 | One phone controlling several computers | Up to 16 paired host profiles. |
 | Several phones controlling one host profile | Not supported; each profile accepts one phone. |
 | Sessions on one companion | Up to 32 explicitly managed sessions. |
@@ -46,9 +46,10 @@ setup does not guarantee compatibility with every device, network or harness.
 
 ### Gates before broader distribution
 
-- **Installation and onboarding:** package the companion and its dependencies,
-  add background startup and guided provider/pairing setup, and avoid requiring
-  users to edit commands or access the private repository.
+- **Installation and onboarding:** the native companion preview packages its
+  backend/runtime and adds project selection and QR pairing. Developer ID signing,
+  notarization, external downloads, login startup and provider setup still need
+  completion before a normal user-facing release.
 - **Multi-user reliability:** exercise independent users concurrently, network
   recovery, revocation, app/companion version compatibility, and rate limits
   behind Render's proxy and shared office networks. Preserve per-user routing
@@ -68,6 +69,58 @@ Check real cold-start/redeploy recovery and physical-phone controls before the
 paid upgrade; do not treat a successful synthetic relay check as that sign-off.
 See the [persistent connectivity and discovery plan](docs/persistent-connectivity-plan.md)
 for the staged implementation.
+
+## Native macOS companion preview
+
+Open **Agent RC Companion.app**, choose a project folder and coding tool, then
+click **Start Session**. Scan the app's QR from **Pair host** on your phone.
+There is no terminal command, Node installation, local relay or Cloudflare tunnel
+required to **run the packaged app**. It uses the shared Render test endpoint by
+default. The selected coding CLI must still be installed, signed in and compatible
+with the [managed adapters](#companion-behavior).
+
+The companion provides a native SwiftUI window, a menu-bar entry, per-session
+status/stop controls, secure pairing, and relay/CLI-path settings. Closing the
+window leaves it running; quitting explicitly stops its managed processes after
+confirmation. Keep the Mac awake. It does not install a login agent, discover
+existing terminal sessions, or automatically restart projects after app restart.
+
+The app uses a separate **`desktop` Keychain profile** and never replaces the
+terminal's `render-test` profile. Pair once for this new profile. Subsequent app
+launches retain the phone identity; old conversations are history, not live
+processes. Resetting pairing or changing relay requires confirmation and stops
+this app's sessions. It never stops unrelated CLI/companion profiles.
+
+If a CLI cannot be found, choose its **bin directory** under **Companion settings
+-> Additional CLI folder**, then apply/restart. Common Homebrew, `~/.local/bin`,
+`~/.npm-global/bin` and Volta locations are included. nvm/custom installations may
+need this setting. Authentication stored by the coding tool can be reused, but
+terminal-only environment variables are not silently sourced or imported.
+
+### Build and open locally
+
+On macOS 13.5 or later, with Xcode command-line tools and repository dependencies:
+
+```sh
+npm ci
+npm run companion:build
+open "dist/companion/Agent RC Companion.app"
+```
+
+The build produces the `.app` and `Agent-RC-Companion-macos-<arch>.zip` under
+`dist/companion`. It downloads a checksum-pinned official Node 24 runtime, bundles
+the existing host and native Keychain module, includes third-party notices, and
+uses the current Mac's architecture. To keep the app beyond a build directory,
+copy it into your user Applications folder; do not replace a running copy.
+The **macOS companion** GitHub Actions workflow builds and uploads the same
+preview archive and exercises its backend independently of a system Node.
+
+**Distribution limit:** this preview is ad-hoc signed for local development,
+not Developer ID signed or notarized. It is not yet a frictionless download for
+other users. Do not disable Gatekeeper or remove quarantine as a workaround:
+normal external distribution requires the owner's Apple Developer signing and
+notarization setup. Intel and Apple Silicon require matching build artifacts;
+only the architecture actually exercised should be called verified.
 
 ## Run from source
 
