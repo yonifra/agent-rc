@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { internalDraft, PLAY_PACKAGE, uploadDraft } from "../../../scripts/play-upload";
+import { internalRelease, PLAY_PACKAGE, uploadRelease } from "../../../scripts/play-upload";
 
 // AC: Automated uploads may replace the internal draft, never production or an in-review release.
 // Behavior: Preserve completed releases, verify the uploaded bytes, then validate and commit only the internal draft.
@@ -15,10 +15,12 @@ import { internalDraft, PLAY_PACKAGE, uploadDraft } from "../../../scripts/play-
 test("Play publishing preserves live releases and refuses a mismatched bundle before commit", async () => {
   const active = { name: "Internal testers", status: "completed", versionCodes: ["101"] };
   const track = { track: "internal", releases: [active, { status: "draft", versionCodes: ["201"] }] };
-  const updated = internalDraft(track, 301);
+  const updated = internalRelease(track, 301);
   assert.deepEqual(updated.releases, [active, { name: "Agent RC 301", status: "draft", versionCodes: ["301"] }]);
-  assert.throws(() => internalDraft(track, 201));
-  assert.throws(() => internalDraft({ track: "production" }, 301));
+  assert.deepEqual(internalRelease(track, 301, true).releases,
+    [active, { name: "Agent RC 301", status: "completed", versionCodes: ["301"] }]);
+  assert.throws(() => internalRelease(track, 201));
+  assert.throws(() => internalRelease({ track: "production" }, 301));
 
   const directory = await mkdtemp(join(tmpdir(), "agent-rc-play-test-"));
   const aab = join(directory, "test.aab");
@@ -47,7 +49,7 @@ test("Play publishing preserves live releases and refuses a mismatched bundle be
         return Response.json(result);
       };
       if (valid) {
-        await uploadDraft(aab, 301, "synthetic-token", api);
+        await uploadRelease(aab, 301, "synthetic-token", false, api);
         const put = calls.find((call) => call.method === "PUT");
         assert.ok(put);
         assert.ok(put.url.endsWith("/tracks/internal"));
@@ -55,7 +57,7 @@ test("Play publishing preserves live releases and refuses a mismatched bundle be
         assert.ok(calls.at(-1)?.url.endsWith(":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"));
         assert.equal(calls.some((call) => call.method === "DELETE"), false);
       } else {
-        await assert.rejects(uploadDraft(aab, 301, "synthetic-token", api), /different bundle/);
+        await assert.rejects(uploadRelease(aab, 301, "synthetic-token", false, api), /different bundle/);
         assert.equal(calls.some((call) => call.url.includes(":commit")), false);
         assert.equal(calls.at(-1)?.method, "DELETE");
       }

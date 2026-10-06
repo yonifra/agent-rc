@@ -14,7 +14,7 @@ const trackSchema = z.object({
   }).passthrough()).optional(),
 });
 
-export function internalDraft(track: unknown, versionCode: number) {
+export function internalRelease(track: unknown, versionCode: number, rollout = false) {
   const current = trackSchema.parse(track);
   version.parse(versionCode);
   const releases = current.releases ?? [];
@@ -25,12 +25,13 @@ export function internalDraft(track: unknown, versionCode: number) {
     track: "internal",
     releases: [
       ...releases.filter((release) => release.status !== "draft"),
-      { name: `Agent RC ${versionCode}`, status: "draft", versionCodes: [String(versionCode)] },
+      { name: `Agent RC ${versionCode}`, status: rollout ? "completed" : "draft", versionCodes: [String(versionCode)] },
     ],
   };
 }
 
-export async function uploadDraft(aab: string, expectedVersion: number, accessToken: string, request: typeof fetch = fetch): Promise<void> {
+export async function uploadRelease(aab: string, expectedVersion: number, accessToken: string, rollout = false,
+  request: typeof fetch = fetch): Promise<void> {
   version.parse(expectedVersion);
   if (!accessToken) throw new Error("A short-lived Google Play access token is required");
   const bytes = await readFile(aab);
@@ -52,7 +53,7 @@ export async function uploadDraft(aab: string, expectedVersion: number, accessTo
   let committed = false;
   try {
     const track = await api(`${base}/${edit.id}/tracks/internal`, "GET");
-    const draft = internalDraft(track, expectedVersion);
+    const release = internalRelease(track, expectedVersion, rollout);
     const upload = await request(
       `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PLAY_PACKAGE}/edits/${edit.id}/bundles?uploadType=media`,
       {
@@ -70,12 +71,13 @@ export async function uploadDraft(aab: string, expectedVersion: number, accessTo
     if (bundle.versionCode !== expectedVersion || bundle.sha256.toLowerCase() !== digest) {
       throw new Error("Google Play returned a different bundle version or SHA-256; refusing to commit the edit");
     }
-    await api(`${base}/${edit.id}/tracks/internal`, "PUT", draft);
+    await api(`${base}/${edit.id}/tracks/internal`, "PUT", release);
     await api(`${base}/${edit.id}:validate`, "POST");
     // The draft track status prevents rollout; review deferral is only valid for rejected apps.
     await api(`${base}/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, "POST");
     committed = true;
-    console.log(`Google Play saved ${PLAY_PACKAGE} version ${expectedVersion} as an internal draft (SHA-256 ${digest}). No tester or production rollout was requested.`);
+    console.log(`Google Play ${rollout ? "published" : "saved"} ${PLAY_PACKAGE} version ${expectedVersion} ${rollout
+      ? "to internal testers" : "as an internal draft"} (SHA-256 ${digest}).`);
   } finally {
     if (!committed) {
       try { await api(`${base}/${edit.id}`, "DELETE"); }
@@ -89,5 +91,6 @@ export async function uploadDraft(aab: string, expectedVersion: number, accessTo
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [aab, code] = process.argv.slice(2);
   if (!aab || !code) throw new Error("Usage: play-upload.ts <signed.aab> <versionCode>");
-  await uploadDraft(aab, version.parse(code), process.env.PLAY_ACCESS_TOKEN ?? "");
+  const rollout = z.enum(["true", "false"]).default("false").parse(process.argv[4]) === "true";
+  await uploadRelease(aab, version.parse(code), process.env.PLAY_ACCESS_TOKEN ?? "", rollout);
 }

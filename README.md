@@ -283,7 +283,7 @@ Play Console. Screenshots are unmodified native captures, not AI-rendered UI.
 ### Google Play release builds
 
 The Android package is **`com.yonifra.agentrc`**. The iOS bundle identifier is
-unchanged. The separate **Google Play internal draft** workflow produces an
+unchanged. The separate **Google Play internal release** workflow produces an
 upload-key-signed AAB and APK, rather than reusing the debug-signed preview.
 It runs only from `main`, is serialized, and uses the `google-play` GitHub
 environment. Configure required reviewers on that environment when supported
@@ -330,10 +330,14 @@ gh workflow run play.yml --ref main -f upload=false
 
 # Later: build, verify, and save the latest internal draft through the API:
 gh workflow run play.yml --ref main -f upload=true
+
+# Publish the verified build to the existing internal tester lists:
+gh workflow run play.yml --ref main -f upload=true -f rollout=true
 ```
 
 Upload mode replaces the existing **internal draft**, preserving non-draft
-releases. It does not roll out to testers or production. If another release is
+releases. `rollout=true` publishes it only to existing internal testers; neither
+mode touches production. If another release is
 in review, the edit fails instead of cancelling that review. The API response's
 version and SHA-256 must match the uploaded bundle before the edit is committed.
 Draft status is the distribution gate; the publisher does not set the

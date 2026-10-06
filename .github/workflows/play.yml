@@ -1,9 +1,13 @@
-name: Google Play internal draft
+name: Google Play internal release
 on:
   workflow_dispatch:
     inputs:
       upload:
         description: Upload to Play and replace its existing internal draft (never production)
+        type: boolean
+        default: false
+      rollout:
+        description: Publish the uploaded build to existing internal testers
         type: boolean
         default: false
 permissions:
@@ -39,6 +43,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: Validate release inputs
+        if: inputs.rollout && !inputs.upload
+        run: |
+          echo "rollout requires upload=true" >&2
+          exit 1
       - name: Restore the upload key and select a unique version
         env:
           UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -126,11 +135,12 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
           create_credentials_file: false
           export_environment_variables: false
-      - name: Save an internal-testing draft
+      - name: Save or publish the internal-testing release
         if: inputs.upload
         env:
           PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
-        run: npx tsx scripts/play-upload.ts apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$ANDROID_VERSION_CODE"
+          PLAY_ROLLOUT: ${{ inputs.rollout }}
+        run: npx tsx scripts/play-upload.ts apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$ANDROID_VERSION_CODE" "$PLAY_ROLLOUT"
       - name: Remove the temporary signing key
         if: always()
         run: rm -f -- "$RUNNER_TEMP/agent-rc-upload.jks" "$RUNNER_TEMP/agent-rc-google-services.json"
