@@ -4,9 +4,70 @@ An Android/iOS React Native app for controlling explicitly connected coding
 sessions on your own Mac. The companion runs the harnesses; the relay forwards
 encrypted messages and cannot read the conversation or approvals.
 
-This is a pre-release implementation, not a public hosted service. The existing
+This is a pre-release implementation, not a generally available hosted product.
+The shared [Render relay](#render-free-testing) is for testing. The existing
 [planning record](docs/mobile-harness-plan.md) separates runtime evidence from
 release requirements.
+
+## Other users, computers, and distribution readiness
+
+The architecture supports independent developers sharing one relay, each
+controlling only their own computers. It is not tied to the original developer's
+Mac or AI-provider account. Each companion creates its own identity and pairing
+credentials; the phone pairs with that computer using its own QR invitation.
+Relay routing is authenticated and conversation/control payloads are end-to-end
+encrypted. Knowing the public relay URL does not grant access to another user's
+sessions. Never distribute an existing user's Keychain profile or pairing code
+as shared application configuration.
+
+Another tester needs the mobile app, the companion on their own computer, and
+their own authenticated, supported coding-harness installation. They can use the
+same `wss://agent-rc-relay-test.onrender.com` endpoint without a Render account,
+hosting credentials, or a personal tunnel. Today, the repository is private and
+companion setup is developer-oriented: provide authorized source access or a
+properly packaged companion. A Play invitation alone is not a complete install.
+
+### Current compatibility boundaries
+
+| Scenario | Current boundary |
+| --- | --- |
+| Independent users with their own Macs and Android phones | Supported by the design, with manual setup and compatible harness versions; broad multi-user reliability is not yet established. |
+| One phone controlling several computers | Up to 16 paired host profiles. |
+| Several phones controlling one host profile | Not supported; each profile accepts one phone. |
+| Sessions on one companion | Up to 32 explicitly managed sessions. |
+| Windows/Linux companion | Persistent credential storage is macOS-only; ephemeral development mode is not a supported persistent installation. |
+| iPhone distribution | iOS source/simulator support exists; physical-device signing, distribution and certification remain separate release work. |
+| Existing ordinary terminal sessions | No automatic discovery or universal takeover yet; the current companion launches explicitly selected managed sessions. |
+
+The current Android build is available only to selected
+[internal testers](#internal-tester-installation), not through a public launch.
+Computers must remain awake and the companion must keep running. Working on one
+setup does not guarantee compatibility with every device, network or harness.
+
+### Gates before broader distribution
+
+- **Installation and onboarding:** package the companion and its dependencies,
+  add background startup and guided provider/pairing setup, and avoid requiring
+  users to edit commands or access the private repository.
+- **Multi-user reliability:** exercise independent users concurrently, network
+  recovery, revocation, app/companion version compatibility, and rate limits
+  behind Render's proxy and shared office networks. Preserve per-user routing
+  and never replay unconfirmed work automatically.
+- **Operations:** provide always-on hosting, durable relay control metadata,
+  monitoring and configured background push. Paid Render compute removes idle
+  sleeping; it does not by itself persist state, fix multi-instance message
+  routing, complete FCM setup or establish production readiness.
+- **Release readiness:** complete an independent security review, Play listing
+  and privacy/app-content declarations, and a documented supported OS/harness
+  matrix.
+
+The next distribution milestone is a small invited beta with a few independent
+users on their own Macs and networks. They should be able to install, pair and
+use the app without the operator's credentials or hands-on command editing.
+Check real cold-start/redeploy recovery and physical-phone controls before the
+paid upgrade; do not treat a successful synthetic relay check as that sign-off.
+See the [persistent connectivity and discovery plan](docs/persistent-connectivity-plan.md)
+for the staged implementation.
 
 ## Run from source
 
