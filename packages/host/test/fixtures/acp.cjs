@@ -10,6 +10,10 @@ const result = (id, value) => send({ jsonrpc: "2.0", id, result: value });
 let prompt;
 let interaction;
 function finish(text, stopReason = "end_turn") {
+  send({ jsonrpc: "2.0", method: "session/update", params: {
+    sessionId: "fixture-session",
+    update: { sessionUpdate: "usage_update", used: 42, size: 128000 },
+  } });
   if (text) send({ jsonrpc: "2.0", method: "session/update", params: {
     sessionId: "fixture-session",
     update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } },

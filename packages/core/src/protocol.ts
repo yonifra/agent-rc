@@ -61,6 +61,18 @@ export const messageSchema = z.strictObject({
 });
 export type Message = z.infer<typeof messageSchema>;
 
+export const usageSchema = z.strictObject({
+  totalTokens: z.number().int().nonnegative(),
+  inputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative().optional(),
+  contextWindow: z.number().int().positive().optional(),
+  cost: z.strictObject({
+    amount: z.number().nonnegative(),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+  }).optional(),
+});
+export type Usage = z.infer<typeof usageSchema>;
+
 export const requestSchema = z.strictObject({
   id,
   kind: z.enum(["permission", "question"]),
@@ -86,6 +98,7 @@ export const summarySchema = z.strictObject({
   status: z.enum(["connecting", "idle", "running", "waiting", "ended", "error"]),
   capabilities: capabilitiesSchema, detail: z.string().max(500),
   activeTurnId: id.optional(),
+  usage: usageSchema.optional(),
 });
 export type SessionSummary = z.infer<typeof summarySchema>;
 export const sessionSchema = summarySchema.extend({
@@ -108,6 +121,7 @@ export const actionSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("sync"), sessionId: id.optional() }),
   z.strictObject({ action: z.literal("send"), sessionId: id, text: text.min(1).refine((v) => v.trim().length > 0) }),
   z.strictObject({ action: z.literal("interrupt"), sessionId: id, turnId: id }),
+  z.strictObject({ action: z.literal("delete"), sessionId: id }),
   z.strictObject({
     action: z.literal("respond"), sessionId: id, requestId: id,
     choiceId: label.optional(),

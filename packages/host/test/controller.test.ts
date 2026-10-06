@@ -39,6 +39,8 @@ test("controller enforces command identity, request scope, failure state and bou
     assert.equal(first.status, "applied");
     assert.deepEqual(duplicate, first);
     assert.equal(calls, 1);
+    hooks.usage({ inputTokens: 20, outputTokens: 5, totalTokens: 25 });
+    assert.equal(controller.snapshot(id).selected?.usage?.totalTokens, 25);
     assert.equal((await controller.execute({ ...send, action: { ...send.action, text: "changed" } })).status, "rejected");
     assert.equal((await controller.execute({ ...command({ action: "send", sessionId: id, text: "stale" }), bootId: randomUUID() })).status, "rejected");
     assert.equal((await controller.execute({ ...command({ action: "send", sessionId: id, text: "expired" }), expiresAt: Date.now() - 1 })).status, "rejected");
@@ -104,6 +106,15 @@ test("stopping one managed session is scoped and idempotent", async () => {
       action: { action: "send", sessionId: first, text: "Do not run" },
     });
     assert.equal(ack.status, "rejected");
+    assert.equal((await controller.execute({
+      id: randomUUID(), bootId: controller.bootId, expiresAt: Date.now() + 30_000,
+      action: { action: "delete", sessionId: second },
+    })).status, "rejected");
+    assert.equal((await controller.execute({
+      id: randomUUID(), bootId: controller.bootId, expiresAt: Date.now() + 30_000,
+      action: { action: "delete", sessionId: first },
+    })).status, "applied");
+    assert.equal(controller.snapshot().sessions.some((session) => session.id === first), false);
     assert.throws(() => controller.stopSession(randomUUID()), /no longer available/);
   } finally { controller.stop(); }
   assert.deepEqual(stopped, ["/first", "/second"]);

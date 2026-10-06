@@ -1,3 +1,12 @@
+import type { Message, Usage } from "@agent-rc/core";
+
+export const visibleMessages = (messages: Message[]) => messages.filter((message) => message.role !== "activity");
+export function usageText(usage?: Usage): string | undefined {
+  if (!usage) return;
+  const tokens = `${usage.totalTokens.toLocaleString()} tokens`;
+  return usage.cost ? `${tokens} / ${usage.cost.currency} ${usage.cost.amount.toFixed(usage.cost.amount < 1 ? 4 : 2)}` : tokens;
+}
+
 export class TailFollow {
   following = true;
   interacting = false;

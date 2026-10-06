@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Keyboard, Modal, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_TEXT, type Action, type Message, type Session, type SessionSummary, autoApprovalChoice } from "@agent-rc/core";
 import { Dictation, RequestCard } from "./controls";
 import { MessageRow } from "./Conversation";
+import { usageText, visibleMessages } from "./conversation-state";
 import { useConversationScroll } from "./useConversationScroll";
 import { colors, IconButton, styles } from "./ui";
 
@@ -21,6 +22,9 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
   const [recording, setRecording] = useState(false);
   const [autoApprove, setAutoApprove] = useState(false);
   const running = ["running", "waiting", "connecting"].includes(summary.status);
+  const messages = useMemo(() => visibleMessages(session?.messages ?? []), [session?.messages]);
+  const hiddenActivity = (session?.messages.length ?? 0) - messages.length;
+  const usage = usageText(summary.usage);
   const canSend = online && ready && !running && !pending && !recording && summary.status !== "ended" &&
     summary.capabilities.send && Boolean(draft.trim());
   useEffect(() => {
@@ -44,7 +48,7 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
   const renderMessage = useCallback(({ item }: { item: Message }) => <MessageRow message={item} />, []);
   return <View style={styles.grow}>
     <View style={styles.grow}>
-      <FlatList ref={scroll.list} data={session?.messages ?? []} keyExtractor={(message) => message.id}
+      <FlatList ref={scroll.list} data={messages} keyExtractor={(message) => message.id}
         renderItem={renderMessage} style={styles.grow} contentContainerStyle={styles.transcript}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         removeClippedSubviews={false} maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
@@ -53,7 +57,10 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
         onScrollEndDrag={scroll.onScrollEndDrag} onMomentumScrollBegin={scroll.onMomentumScrollBegin}
         onMomentumScrollEnd={scroll.onMomentumScrollEnd} onContentSizeChange={scroll.onContentSizeChange}
         onLayout={(event) => scroll.onLayout(event.nativeEvent.layout.height)}
-        ListHeaderComponent={session?.truncated ? <Text style={styles.muted}>Earlier output is outside the mobile history window.</Text> : null}
+        ListHeaderComponent={session?.truncated || hiddenActivity ? <View style={{ gap: 4 }}>
+          {session?.truncated && <Text style={styles.muted}>Earlier output is outside the mobile history window.</Text>}
+          {!!hiddenActivity && <Text style={styles.small}>Agent activity condensed / {hiddenActivity} updates hidden</Text>}
+        </View> : null}
         ListEmptyComponent={<Text style={styles.muted}>{session ? "Session ready. Enter an instruction below." : "Reconciling conversation..."}</Text>}
         ListFooterComponent={<View style={{ gap: 12 }}>
           {session?.requests.map((request) => <RequestCard key={request.id} request={request}
@@ -96,7 +103,7 @@ export function SessionScreen({ summary, session, online, draft, ready, pending,
         <View style={styles.between}><Text style={styles.heading}>Session details</Text>
           <IconButton title="Close session details" icon="close" onPress={closeDetails} /></View>
         <ScrollView><Text selectable style={styles.text}>{summary.name}{"\n"}{summary.harness} / {summary.version}{"\n\n"}
-          {summary.capabilities.note}{"\n\n"}{summary.detail}{"\n\n"}Session {summary.id}</Text></ScrollView>
+          {summary.capabilities.note}{"\n\n"}{summary.detail}{"\n\n"}Usage: {usage ?? "Not reported by this harness"}{"\n\n"}Session {summary.id}</Text></ScrollView>
       </View></View>
     </Modal>
   </View>;

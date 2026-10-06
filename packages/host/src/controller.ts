@@ -53,6 +53,7 @@ export class Controller {
       entry.adapter = await this.factory(name, cwd, {
         assistant: (text, key) => this.append(entry, "assistant", text, key),
         activity: (text) => this.append(entry, "activity", text),
+        usage: (usage) => { entry.session.usage = usage; this.changed(); },
         request: (request) => this.ask(entry, request),
         ended: (reason) => {
           entry.session.status = "ended"; entry.session.detail = reason.slice(0, 500);
@@ -186,6 +187,14 @@ export class Controller {
     const action = command.action;
     if (action.action === "sync") {
       if (action.sessionId && !this.sessions.has(action.sessionId)) throw new Error("Session is no longer available on this host");
+      return;
+    }
+    if (action.action === "delete") {
+      const entry = this.sessions.get(action.sessionId);
+      if (!entry) throw new Error("Session is no longer available");
+      if (entry.session.status !== "ended") throw new Error("Only ended sessions can be deleted");
+      this.sessions.delete(action.sessionId);
+      this.changed();
       return;
     }
     if (action.action === "revoke") throw new Error("Revocation must be handled by the paired connection");

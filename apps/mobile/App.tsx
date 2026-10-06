@@ -11,6 +11,7 @@ import { useAlerts } from "./src/useAlerts";
 import { PairScreen } from "./src/screens";
 import { SessionScreen } from "./src/SessionScreen";
 import { HostBrowser, SessionSwitcher } from "./src/SessionBrowser";
+import { usageText } from "./src/conversation-state";
 import { ActionRow, IconButton, Status, styles } from "./src/ui";
 
 function Application() {
@@ -121,6 +122,13 @@ function Application() {
       operations.current.set(client.command(action), roomId);
     } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Control failed"); }
   }
+  function deleteSession(room: string, id: string) {
+    try {
+      const connection = remote.client(room);
+      if (!connection) throw new Error("Reconnect before deleting a session");
+      operations.current.set(connection.command({ action: "delete", sessionId: id }), room);
+    } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Session could not be deleted"); }
+  }
   async function send() {
     if (!client || !roomId || !sessionId) return;
     alerts.sent(roomId, sessionId);
@@ -153,7 +161,8 @@ function Application() {
           {summary && <Text numberOfLines={1} style={styles.small}>{host?.phone.pairing.hostName}</Text>}
           <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>{summary?.name ?? host?.phone.pairing.hostName ?? "Agent RC"}</Text>
           {summary ? <View style={styles.row}><Text style={styles.small}>{summary.harness}</Text>
-            <Status value={summary.status} online={Boolean(online)} /></View> :
+            <Status value={summary.status} online={Boolean(online)} />
+            {summary.usage && <Text style={styles.small}>{usageText(summary.usage)}</Text>}</View> :
             <Text numberOfLines={1} style={styles.small}>{host ? (online ? "Encrypted and verified / projects" : "Offline / controls disabled") : "YOUR COMPUTERS / CODING SESSIONS"}</Text>}
         </View>
         {summary && <IconButton title="Session details" icon="info" onPress={() => { Keyboard.dismiss(); setDetails(true); }} />}
@@ -184,7 +193,7 @@ function Application() {
         send={send} check={() => { try { drafts.check(client); } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Delivery check failed"); } }}
         submit={submit} error={setMessage} /> :
         <HostBrowser hosts={remote.hosts} roomId={roomId} loading={remote.loading} openHost={openHost}
-          openSession={openSession} pair={() => setPairing(true)} />}
+            openSession={openSession} deleteSession={deleteSession} pair={() => setPairing(true)} />}
       <SessionSwitcher visible={switcher} hosts={remote.hosts} roomId={roomId} sessionId={sessionId}
         close={() => setSwitcher(false)} open={openSession} />
       <Modal visible={settings && Boolean(host)} transparent animationType="slide" onRequestClose={() => setSettings(false)}>

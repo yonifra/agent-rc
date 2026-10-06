@@ -23,6 +23,7 @@ test("ACP driver handles initial events, question acceptance/decline, permission
     process.env.PATH = `${directory}:${path}`;
     const replies: string[] = [];
     const problems: string[] = [];
+    const usage: number[] = [];
     let answer: Answer = { answers: { color: "blue" } };
     let started!: () => void;
     const waiting = new Promise<void>((resolve) => { started = resolve; });
@@ -32,6 +33,7 @@ test("ACP driver handles initial events, question acceptance/decline, permission
         if (text.startsWith("Waiting")) started();
         if (text.includes("Unsupported")) problems.push(text);
       },
+      usage: (value) => usage.push(value.totalTokens),
       request: async (request) => {
         assert.ok(request.kind === "question" || request.kind === "permission");
         return answer;
@@ -55,6 +57,7 @@ test("ACP driver handles initial events, question acceptance/decline, permission
     await active;
     await adapter.send("after interruption");
     assert.equal(replies.at(-1), "reply");
+    assert.equal(usage.at(-1), 42);
     assert.deepEqual(problems, []);
   } finally {
     adapter?.stop();

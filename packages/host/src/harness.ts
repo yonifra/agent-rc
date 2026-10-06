@@ -2,13 +2,14 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { type Capabilities, type HarnessName, type PendingRequest } from "@agent-rc/core";
+import { type Capabilities, type HarnessName, type PendingRequest, type Usage } from "@agent-rc/core";
 import { LineRpc } from "./rpc";
 
 export type Answer = { choiceId?: string; answers?: Record<string, string | boolean> };
 export type HarnessEvents = {
   assistant(text: string, key: string): void;
   activity(text: string): void;
+  usage(value: Usage): void;
   request(value: Omit<PendingRequest, "id" | "expiresAt">): Promise<Answer>;
   ended(reason: string): void;
 };
@@ -67,6 +68,9 @@ export async function startHarness(name: HarnessName, cwd: string, events: Harne
   let acpTurn: Promise<void> | undefined;
   let codexTurnId: Promise<string> | undefined;
   let stopping = false;
+  let claudeInput = 0;
+  let claudeOutput = 0;
+  let claudeCost = 0;
   const earlyMessages: Record<string, unknown>[] = [];
   const rpc = new LineRpc(name, tools[name], cwd, (message) => {
     handle(message).catch((error: unknown) => {
@@ -109,6 +113,16 @@ export async function startHarness(name: HarnessName, cwd: string, events: Harne
         if (update.sessionUpdate === "agent_message_chunk") {
           const content = z.object({ type: z.string(), text: z.string().optional() }).parse(update.content);
           if (content.type === "text" && content.text) events.assistant(content.text, streamKey);
+        } else if (update.sessionUpdate === "usage_update") {
+          const usage = z.object({
+            used: z.number().int().nonnegative(),
+            size: z.number().int().positive(),
+            cost: z.object({
+              amount: z.number().nonnegative(),
+              currency: z.string().regex(/^[A-Z]{3}$/),
+            }).optional(),
+          }).parse(update);
+          events.usage({ totalTokens: usage.used, contextWindow: usage.size, ...(usage.cost ? { cost: usage.cost } : {}) });
         } else if (["tool_call", "tool_call_update"].includes(update.sessionUpdate)) {
           const activity = z.object({ title: z.string().optional(), status: z.string().optional() }).parse(update);
           events.activity([activity.title, activity.status].filter(Boolean).join(": ") || "Tool activity");
@@ -169,6 +183,23 @@ export async function startHarness(name: HarnessName, cwd: string, events: Harne
       if (message.method === "item/agentMessage/delta") {
         const delta = z.object({ delta: z.string(), itemId: z.string() }).parse(params);
         events.assistant(delta.delta, delta.itemId);
+      } else if (message.method === "thread/tokenUsage/updated") {
+        const usage = z.object({
+          tokenUsage: z.object({
+            total: z.object({
+              inputTokens: z.number().int().nonnegative(),
+              outputTokens: z.number().int().nonnegative(),
+              totalTokens: z.number().int().nonnegative(),
+            }).passthrough(),
+            modelContextWindow: z.number().int().positive().nullable().optional(),
+          }),
+        }).parse(params).tokenUsage;
+        events.usage({
+          inputTokens: usage.total.inputTokens,
+          outputTokens: usage.total.outputTokens,
+          totalTokens: usage.total.totalTokens,
+          ...(usage.modelContextWindow ? { contextWindow: usage.modelContextWindow } : {}),
+        });
       } else if (message.method === "turn/completed") {
         const result = turnResult.parse(params);
         const expected = codexTurnId;
@@ -244,7 +275,26 @@ export async function startHarness(name: HarnessName, cwd: string, events: Harne
         if (part.type === "tool_use") events.activity(`Tool: ${z.string().parse(part.name)}`);
       }
     } else if (message.type === "result") {
-      const result = z.object({ is_error: z.boolean(), result: z.string().optional(), errors: strings.optional() }).parse(message);
+      const result = z.object({
+        is_error: z.boolean(), result: z.string().optional(), errors: strings.optional(),
+        usage: z.object({
+          input_tokens: z.number().int().nonnegative(),
+          output_tokens: z.number().int().nonnegative(),
+          cache_creation_input_tokens: z.number().int().nonnegative().optional(),
+          cache_read_input_tokens: z.number().int().nonnegative().optional(),
+        }).optional(),
+        total_cost_usd: z.number().nonnegative().optional(),
+      }).parse(message);
+      if (result.usage) {
+        claudeInput += result.usage.input_tokens + (result.usage.cache_creation_input_tokens ?? 0) +
+          (result.usage.cache_read_input_tokens ?? 0);
+        claudeOutput += result.usage.output_tokens;
+        claudeCost += result.total_cost_usd ?? 0;
+        events.usage({
+          inputTokens: claudeInput, outputTokens: claudeOutput, totalTokens: claudeInput + claudeOutput,
+          ...(claudeCost ? { cost: { amount: claudeCost, currency: "USD" } } : {}),
+        });
+      }
       if (result.is_error) active?.reject(new Error((result.errors?.join("; ") || result.result || "Claude turn failed").slice(0, 500)));
       else active?.resolve();
     } else if (message.type === "system" && message.subtype === "api_retry") {

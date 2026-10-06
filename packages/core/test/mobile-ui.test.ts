@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { type PhoneState, type SessionSummary } from "../src";
-import { TailFollow } from "../../../apps/mobile/src/conversation-state";
+import { TailFollow, usageText, visibleMessages } from "../../../apps/mobile/src/conversation-state";
 import { ActivityTracker } from "../../../apps/mobile/src/alert-state";
 import { projectGroups } from "../../../apps/mobile/src/navigation";
 
@@ -81,4 +81,15 @@ test("project groups keep independent harness sessions stable during activity ch
   const order = (values: SessionSummary[]) => projectGroups(values).map((g) => [g.name, g.sessions.map((s) => s.id)]);
   assert.deepEqual(order(sessions), [["app", ["a", "b"]], ["tools", ["c"]]]);
   assert.deepEqual(order(sessions.map((s) => ({ ...s, status: "idle" }))), order(sessions));
+});
+
+test("conversation keeps user-facing messages and reports compact usage", () => {
+  const messages = [
+    { id: crypto.randomUUID(), role: "user" as const, at: 1, text: "Do it" },
+    { id: crypto.randomUUID(), role: "activity" as const, at: 2, text: "Read file" },
+    { id: crypto.randomUUID(), role: "assistant" as const, at: 3, text: "Done" },
+  ];
+  assert.deepEqual(visibleMessages(messages).map((message) => message.role), ["user", "assistant"]);
+  assert.equal(usageText({ totalTokens: 123 }), "123 tokens");
+  assert.equal(usageText({ totalTokens: 12, cost: { amount: 0.0042, currency: "USD" } }), "12 tokens / USD 0.0042");
 });
