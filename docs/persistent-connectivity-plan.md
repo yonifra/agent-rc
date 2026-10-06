@@ -3,7 +3,11 @@
 Status: architecture proposed, 2026-10-05. The owner selected **Render Free for
 testing**, accepting cold-start delays, with paid compute only after verification.
 The broader discovery/background-agent work remains separate from this hosting
-slice. Account access and repository authorization are required for deployment.
+slice. On 2026-10-06 the owner-created Free service was verified at
+`wss://agent-rc-relay-test.onrender.com` (deployed `c0809fb`): the real encrypted
+relay path passed synthetic pairing, messages, saved-identity reconnect,
+deduplication and revocation. Physical-phone and actual sleep/redeploy
+acceptance remain pending; no paid upgrade has been made.
 
 ## Outcome and scope
 

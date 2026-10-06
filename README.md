@@ -435,8 +435,15 @@ in this repository.
 Render Free is the selected initial host. [`render.yaml`](render.yaml) defines
 one Docker web service in Frankfurt, with `/healthz`, a public TLS hostname and
 **manual deployments only**. It does not create a database, disk, paid worker,
-preview environment or paid compute instance. Account sign-in and scoped
-GitHub repository access are still needed before creating the service.
+preview environment or paid compute instance.
+
+The test service is live at **`wss://agent-rc-relay-test.onrender.com`**.
+On 2026-10-06, Render confirmed Free compute, Frankfurt, auto-deploy off and
+deployed commit `c0809fb`. The public encrypted smoke check passed: health,
+WebSocket upgrade, pairing, two synthetic replies, saved-identity reconnect,
+command deduplication and revocation, with one harness launch. Physical-phone
+acceptance and actual idle-sleep/redeploy recovery remain unverified; this is
+not yet the paid-upgrade gate. The steps below also describe recreating the setup.
 
 1. Sign in to [Render](https://dashboard.render.com/), connect only
    `yonifra/agent-rc`, and create a **Blueprint** from `main` and `render.yaml`.
@@ -449,7 +456,7 @@ GitHub repository access are still needed before creating the service.
 4. Copy the actual assigned URL from Render and run the bounded check:
 
    ```sh
-   npm run smoke:relay -- --relay wss://YOUR-SERVICE.onrender.com
+   npm run smoke:relay -- --relay wss://agent-rc-relay-test.onrender.com
    ```
 
    This allows up to three minutes for cold start and reconnection, checks HTTP
@@ -462,7 +469,7 @@ GitHub repository access are still needed before creating the service.
 
    ```sh
    npm run host -- --profile render-test \
-     --relay wss://YOUR-SERVICE.onrender.com \
+     --relay wss://agent-rc-relay-test.onrender.com \
      --session "copilot=$HOME/Documents/Projects/neon-byte-blog"
    ```
 
