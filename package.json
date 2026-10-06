@@ -14,7 +14,8 @@
     "wireless": "bash scripts/wireless.sh",
     "mobile": "npm start --workspace @agent-rc/mobile",
     "smoke:live": "tsx scripts/smoke-live.ts --live",
-    "smoke:relay": "tsx scripts/smoke-relay.ts"
+    "smoke:relay": "tsx scripts/smoke-relay.ts",
+    "companion:build": "node scripts/build-companion.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
