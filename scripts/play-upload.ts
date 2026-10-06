@@ -24,7 +24,7 @@ export function internalRelease(track: unknown, versionCode: number, rollout = f
   return {
     track: "internal",
     releases: [
-      ...releases.filter((release) => release.status !== "draft"),
+      ...releases.filter((release) => release.status !== "draft" && (!rollout || release.status !== "completed")),
       { name: `Agent RC ${versionCode}`, status: rollout ? "completed" : "draft", versionCodes: [String(versionCode)] },
     ],
   };

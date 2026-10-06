@@ -335,9 +335,9 @@ gh workflow run play.yml --ref main -f upload=true
 gh workflow run play.yml --ref main -f upload=true -f rollout=true
 ```
 
-Upload mode replaces the existing **internal draft**, preserving non-draft
-releases. `rollout=true` publishes it only to existing internal testers; neither
-mode touches production. If another release is
+Upload mode replaces the existing **internal draft**, preserving active releases.
+`rollout=true` replaces the active internal release and publishes it only to
+existing internal testers; neither mode touches production. If another release is
 in review, the edit fails instead of cancelling that review. The API response's
 version and SHA-256 must match the uploaded bundle before the edit is committed.
 Draft status is the distribution gate; the publisher does not set the

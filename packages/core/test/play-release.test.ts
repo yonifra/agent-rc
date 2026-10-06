@@ -18,7 +18,7 @@ test("Play publishing preserves live releases and refuses a mismatched bundle be
   const updated = internalRelease(track, 301);
   assert.deepEqual(updated.releases, [active, { name: "Agent RC 301", status: "draft", versionCodes: ["301"] }]);
   assert.deepEqual(internalRelease(track, 301, true).releases,
-    [active, { name: "Agent RC 301", status: "completed", versionCodes: ["301"] }]);
+    [{ name: "Agent RC 301", status: "completed", versionCodes: ["301"] }]);
   assert.throws(() => internalRelease(track, 201));
   assert.throws(() => internalRelease({ track: "production" }, 301));
 
