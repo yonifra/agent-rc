@@ -77,3 +77,34 @@ test("controller enforces command identity, request scope, failure state and bou
     await Promise.all(requests);
   } finally { controller.stop(); }
 });
+
+// AC: Stopping one native-app session cannot terminate another or leave stopped controls actionable.
+// Behavior: Stop a selected session twice -> one adapter stop, ended state, rejected follow-up and untouched peer.
+// @category: core-functionality
+// @dependency: controller with fixture adapters
+// @complexity: low
+// ROI: 9
+test("stopping one managed session is scoped and idempotent", async () => {
+  const stopped: string[] = [];
+  const controller = new Controller("Desktop host", async (_name, cwd) => ({
+    version: "fixture",
+    capabilities: { send: true, interrupt: false, permissions: false, questions: false, note: "Fixture" },
+    async send() {}, async interrupt() {}, stop() { stopped.push(cwd); },
+  }));
+  const first = await controller.add("copilot", "/first", "First");
+  const second = await controller.add("copilot", "/second", "Second");
+  try {
+    controller.stopSession(first);
+    controller.stopSession(first);
+    assert.deepEqual(stopped, ["/first"]);
+    assert.equal(controller.snapshot(first).selected?.status, "ended");
+    assert.equal(controller.snapshot(second).selected?.status, "idle");
+    const ack = await controller.execute({
+      id: randomUUID(), bootId: controller.bootId, expiresAt: Date.now() + 30_000,
+      action: { action: "send", sessionId: first, text: "Do not run" },
+    });
+    assert.equal(ack.status, "rejected");
+    assert.throws(() => controller.stopSession(randomUUID()), /no longer available/);
+  } finally { controller.stop(); }
+  assert.deepEqual(stopped, ["/first", "/second"]);
+});

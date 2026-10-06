@@ -7,11 +7,18 @@ import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import qrcode from "qrcode-terminal";
 import { z } from "zod";
-import { type Action, harnessSchema, relayUrlSchema } from "@agent-rc/core";
+import { type Action, type Session, harnessSchema, relayUrlSchema } from "@agent-rc/core";
 import { Controller } from "./controller";
 import { HostBridge } from "./bridge";
 import { keychain, newProfile, type HostProfile } from "./profile";
 import { historyStore } from "./storage";
+import { DesktopInput, type DesktopCommand } from "./desktop";
+
+const desktop = process.argv.includes("--desktop");
+let outputClosed = false;
+function emit(value: unknown): void {
+  if (!outputClosed) process.stdout.write(`${JSON.stringify(value)}\n`);
+}
 
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: {
@@ -19,6 +26,7 @@ async function main(): Promise<void> {
     profile: { type: "string", default: "default" },
     session: { type: "string", multiple: true },
     ephemeral: { type: "boolean", default: false },
+    desktop: { type: "boolean", default: false },
     "reset-pairing": { type: "boolean", default: false },
     "state-dir": { type: "string", default: join(homedir(), ".agent-rc") },
     help: { type: "boolean", short: "h" },
@@ -42,7 +50,7 @@ async function main(): Promise<void> {
     if (!isAbsolute(value.slice(equal + 1))) throw new Error("Session paths must be explicit absolute directories");
     return { harness: harnessSchema.parse(value.slice(0, equal)), cwd: resolve(value.slice(equal + 1)) };
   });
-  if (!sessions.length || sessions.length > 32) throw new Error("Specify between 1 and 32 explicitly connected sessions");
+  if ((!desktop && !sessions.length) || sessions.length > 32) throw new Error("Specify between 1 and 32 explicitly connected sessions");
   for (const session of sessions) if (!(await stat(session.cwd)).isDirectory()) throw new Error("Session working directory is not a directory");
   const credentials = values.ephemeral ? undefined : keychain(profileName);
   const state = values.ephemeral ? undefined : await historyStore(resolve(values["state-dir"]!), profileName);
@@ -72,8 +80,23 @@ async function main(): Promise<void> {
   let saving = Promise.resolve();
   let storageFailed = false;
   let stopping = false;
-  const history = await state?.load();
+  let history: Session[] | undefined;
+  try { history = await state?.load(); }
+  catch (error) { await state?.unlock(); throw error; }
   if (history) controller.restore(history);
+  let snapshotTimer: ReturnType<typeof setTimeout> | undefined;
+  function publishSessions() {
+    snapshotTimer = undefined;
+    emit({ type: "state", sessions: [...controller.sessions.values()].map(({ session }) => ({
+      id: session.id, name: session.name, harness: session.harness, status: session.status,
+      detail: session.detail, requests: session.requests.length,
+    })), notice: controller.notice });
+  }
+  function publishPairing() {
+    emit({ type: "ready", version: 1, hostName: name, relay,
+      paired: Boolean(profile.phonePublicKey), revoked: profile.revoked,
+      pairing: !profile.phonePublicKey && !profile.revoked ? profile.pairing : null });
+  }
   const save = () => {
     saveTimer = undefined;
     if (!state || storageFailed) return;
@@ -87,6 +110,10 @@ async function main(): Promise<void> {
   const displayed = new Map<string, string>();
   const unsubscribe = controller.onChange(() => {
     if (!stopping && state && !storageFailed && !saveTimer) saveTimer = setTimeout(save, 1000);
+    if (desktop) {
+      if (!stopping && !snapshotTimer) snapshotTimer = setTimeout(publishSessions, 200);
+      return;
+    }
     for (const entry of controller.sessions.values()) {
       for (const request of entry.session.requests) {
         if (displayed.has(request.id)) continue;
@@ -103,14 +130,23 @@ async function main(): Promise<void> {
   bridge = new HostBridge(profile, controller, async (updated: HostProfile) => {
     await credentials?.save(updated);
     profile = updated;
-  });
+    if (desktop) publishPairing();
+  }, desktop ? (message) => emit({ type: "diagnostic", message }) : console.error,
+  desktop ? (status) => emit({ type: "connection", status }) : undefined);
   bridge.start();
-  if (!profile.phonePublicKey) {
+  if (desktop) { publishPairing(); publishSessions(); }
+  else if (!profile.phonePublicKey) {
     console.log("Scan in Agent RC on your phone. This one-use invitation expires in five minutes; do not share or publish it.");
     qrcode.generate(JSON.stringify(profile.pairing), { small: true });
     console.log(`Pairing code (manual alternative): ${JSON.stringify(profile.pairing)}`);
   } else console.log("Existing phone identity loaded from Keychain. Use --reset-pairing to revoke it and re-pair.");
   const startups = sessions.map((session) => controller.add(session.harness, session.cwd, basename(session.cwd) || session.harness));
+  const pendingStarts = new Set<Promise<void>>();
+  if (desktop) process.stdout.once("error", () => {
+    outputClosed = true;
+    console.error("Desktop parent disconnected; stopping managed sessions");
+    void stop().catch((error: unknown) => { console.error(error); process.exitCode = 1; });
+  });
   const local = async (line: string) => {
     const match = line.trim().match(/^(\S+)(?:\s+(\S+))?(?:\s+([\s\S]+))?$/);
     if (!match) return;
@@ -147,7 +183,40 @@ async function main(): Promise<void> {
       if (message) console.log(message.text);
     }
   };
-  if (process.stdin.isTTY) {
+  if (desktop) {
+    let busy = false;
+    const handle = async (command: DesktopCommand) => {
+      if (command.type === "shutdown") { await stop(); return; }
+      if (stopping) throw new Error("Companion is shutting down");
+      if (command.type === "stop") { controller.stopSession(command.sessionId); return; }
+      if (busy) throw new Error("Another session is starting; wait for it to finish");
+      busy = true;
+      try {
+        if (!(await stat(command.cwd)).isDirectory()) throw new Error("Choose an existing project directory");
+        if (stopping) throw new Error("Companion is shutting down");
+        const id = await controller.add(command.harness, command.cwd, basename(command.cwd) || command.harness);
+        const session = controller.snapshot(id).selected!;
+        if (session.status === "error") throw new Error(session.detail);
+        return id;
+      } finally { busy = false; }
+    };
+    const input = new DesktopInput((command) => {
+      const pending = handle(command).then((sessionId) => {
+        emit({ type: "result", id: command.id, sessionId });
+      }).catch((error: unknown) => {
+        emit({ type: "result", id: command.id, error: error instanceof Error ? error.message : "Desktop command failed" });
+      });
+      if (command.type === "start") {
+        pendingStarts.add(pending);
+        void pending.finally(() => pendingStarts.delete(pending));
+      }
+    }, (message) => {
+      emit({ type: "error", message });
+      void stop().catch((error: unknown) => { console.error(error); process.exitCode = 1; });
+    });
+    process.stdin.on("data", (chunk: Buffer) => input.push(chunk));
+    process.stdin.once("end", () => { void stop().catch((error: unknown) => { console.error(error); process.exitCode = 1; }); });
+  } else if (process.stdin.isTTY) {
     terminal = createInterface({ input: process.stdin });
     terminal.on("line", (line) => { local(line).catch((error: Error) => console.error(error.message)); });
   }
@@ -155,11 +224,14 @@ async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     clearTimeout(saveTimer);
+    clearTimeout(snapshotTimer);
     unsubscribe();
     bridge?.stop();
     terminal?.close();
+    if (desktop) { process.stdin.removeAllListeners("data"); process.stdin.pause(); }
     controller.stop();
     await Promise.all(startups);
+    await Promise.all(pendingStarts);
     await saving;
     try { if (state && !storageFailed) await state.save(controller.history()); }
     finally { await state?.unlock(); }

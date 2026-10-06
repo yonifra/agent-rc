@@ -240,11 +240,19 @@ export class Controller {
       }
     }
   }
+  stopSession(id: string): void {
+    const entry = this.sessions.get(id);
+    if (!entry) throw new Error("Session is no longer available");
+    if (entry.session.status === "ended") return;
+    entry.abort.abort();
+    entry.adapter?.stop();
+    this.clearRequests(id, "Companion stopped this managed session");
+    entry.session.status = "ended";
+    entry.session.detail = "Stopped from the companion";
+    entry.session.activeTurnId = undefined;
+    this.changed();
+  }
   stop(): void {
-    for (const entry of this.sessions.values()) {
-      entry.abort.abort();
-      entry.adapter?.stop();
-      this.clearRequests(entry.session.id, "Companion stopped");
-    }
+    for (const id of this.sessions.keys()) this.stopSession(id);
   }
 }

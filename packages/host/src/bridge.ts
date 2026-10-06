@@ -48,6 +48,7 @@ export class HostBridge {
     private controller: Controller,
     private persist: (profile: HostProfile) => Promise<void>,
     private log: (message: string) => void = console.error,
+    private connection: (status: "connecting" | "online" | "offline" | "revoked") => void = () => {},
   ) {
     if (profile.revoked) throw new Error("Pairing was revoked; reset pairing on the host before connecting");
     this.unsubscribe = controller.onChange(() => {
@@ -58,6 +59,7 @@ export class HostBridge {
   start(): void { this.connect(); }
   private connect(): void {
     if (this.stopped || this.profile.revoked) return;
+    this.connection("connecting");
     const socket = new WebSocket(new URL("/relay", this.profile.pairing.relay), { maxPayload: 2_000_000 });
     this.socket = socket;
     this.phoneNonce = "";
@@ -90,6 +92,7 @@ export class HostBridge {
       clearTimeout(this.handshake);
       if (this.socket !== socket) return;
       this.phoneNonce = ""; this.hostNonce = "";
+      this.connection(this.profile.revoked ? "revoked" : "offline");
       if (!this.stopped && !this.profile.revoked) this.timer = setTimeout(() => this.connect(), 3000);
     });
   }
@@ -106,6 +109,7 @@ export class HostBridge {
     const frame = incomingSchema.parse(input);
     if (frame.type === "joined") {
       clearTimeout(this.handshake);
+      this.connection("online");
       this.log("Companion connected to the relay");
       return;
     }
@@ -249,5 +253,6 @@ export class HostBridge {
     clearTimeout(this.timer); clearTimeout(this.flush); clearTimeout(this.handshake);
     this.unsubscribe();
     this.socket?.close();
+    this.connection(this.profile.revoked ? "revoked" : "offline");
   }
 }
