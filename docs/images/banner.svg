@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
+  <title id="title">Agent RC</title>
+  <desc id="desc">A phone and a computer connected through an end-to-end encrypted relay. Tagline: Your desk. Within reach.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10261c"/>
+      <stop offset="1" stop-color="#0d1411"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.74" cy="0.5" r="0.45">
+      <stop offset="0" stop-color="#83e9ac" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#83e9ac" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#83e9ac" stroke-opacity="0.05"/>
+    </pattern>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+      .flow { stroke-dasharray: 6 8; animation: flow 1.6s linear infinite; }
+      @keyframes flow { to { stroke-dashoffset: -28; } }
+      @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+    </style>
+  </defs>
+
+  <rect width="1280" height="400" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#grid)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1278" height="398" rx="27" fill="none" stroke="#83e9ac" stroke-opacity="0.22"/>
+
+  <g class="mono">
+    <text x="72" y="122" font-size="22" fill="#83e9ac">$ npm run <tspan fill="#8ac8ff">host</tspan> -- --help</text>
+    <text x="70" y="206" font-size="88" font-weight="700" fill="#f2fbf5">Agent RC</text>
+    <text x="72" y="258" font-size="30" fill="#83e9ac">Your desk. Within reach.</text>
+    <text x="72" y="318" font-size="20" fill="#b2c8bb">Copilot · Codex · Claude Code · Gemini CLI</text>
+  </g>
+
+  <g fill="none" stroke="#83e9ac" stroke-width="2.5" stroke-linecap="round">
+    <path class="flow" d="M820 200H905"/>
+    <path class="flow" d="M985 200H1070"/>
+  </g>
+
+  <g>
+    <rect x="720" y="105" width="100" height="190" rx="18" fill="#0d1411" stroke="#83e9ac" stroke-width="3"/>
+    <rect x="758" y="113" width="24" height="5" rx="2.5" fill="#83e9ac" fill-opacity="0.5"/>
+    <g class="mono" font-size="9" font-weight="700">
+      <text x="732" y="146" fill="#83e9ac">$ YOU</text>
+      <text x="732" y="196" fill="#8ac8ff">&gt; AGENT</text>
+    </g>
+    <rect x="732" y="152" width="62" height="5" rx="2.5" fill="#83e9ac" fill-opacity="0.45"/>
+    <rect x="732" y="162" width="44" height="5" rx="2.5" fill="#83e9ac" fill-opacity="0.25"/>
+    <rect x="732" y="202" width="70" height="5" rx="2.5" fill="#8ac8ff" fill-opacity="0.45"/>
+    <rect x="732" y="212" width="54" height="5" rx="2.5" fill="#8ac8ff" fill-opacity="0.25"/>
+    <rect x="732" y="256" width="76" height="22" rx="11" fill="#83e9ac"/>
+    <text class="mono" x="770" y="271" font-size="10" font-weight="700" fill="#0d1411" text-anchor="middle">Allow once</text>
+  </g>
+
+  <g>
+    <rect x="905" y="160" width="80" height="80" rx="20" fill="#10261c" stroke="#8ac8ff" stroke-width="3"/>
+    <path d="M945 178a14 14 0 0 0-14 14v6h-3a3 3 0 0 0-3 3v17a3 3 0 0 0 3 3h34a3 3 0 0 0 3-3v-17a3 3 0 0 0-3-3h-3v-6a14 14 0 0 0-14-14zm0 7a7 7 0 0 1 7 7v6h-14v-6a7 7 0 0 1 7-7z" fill="#8ac8ff" fill-rule="evenodd"/>
+    <text class="mono" x="945" y="268" font-size="14" fill="#8ac8ff" text-anchor="middle">relay</text>
+    <text class="mono" x="945" y="288" font-size="11" fill="#9fb5a8" text-anchor="middle">end-to-end encrypted</text>
+  </g>
+
+  <g>
+    <rect x="1070" y="147" width="160" height="105" rx="10" fill="#0d1411" stroke="#83e9ac" stroke-width="3"/>
+    <path d="M1048 252h204l-8 14a6 6 0 0 1-5 3h-178a6 6 0 0 1-5-3z" fill="#10261c" stroke="#83e9ac" stroke-width="3" stroke-linejoin="round"/>
+    <g class="mono" font-size="10" font-weight="700">
+      <text x="1084" y="172" fill="#83e9ac">&gt; copilot</text>
+      <text x="1084" y="194" fill="#8ac8ff">&gt; codex</text>
+      <text x="1084" y="216" fill="#83e9ac">&gt; claude</text>
+      <text x="1084" y="238" fill="#8ac8ff">&gt; gemini</text>
+    </g>
+    <text class="mono" x="1150" y="296" font-size="14" fill="#83e9ac" text-anchor="middle">your computer</text>
+  </g>
+</svg>
